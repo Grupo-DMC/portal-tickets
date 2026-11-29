@@ -4,15 +4,16 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { useToast } from "@/components/toast";
-import { crearSolicitudAction, type SolicitudState } from "@/lib/actions";
-import { SUBCATEGORIAS, TIPOS_FALLA, type Tienda } from "@/lib/data";
-import { MAX_ARCHIVOS } from "@/lib/schemas";
+import { crearSolicitudAction, type SolicitudState } from "@/app/actions/tickets";
+import { SUBCATEGORIAS, TIPOS_FALLA } from "@/lib/catalogos";
+import { MAX_ARCHIVOS } from "@/lib/validacion/tickets";
+import type { Tienda } from "@/lib/types";
 
 const PRIOS = [
-  { v: "Baja", d: "Molestia menor, el equipo sigue operando.", c: "#75798c" },
-  { v: "Media", d: "Falla parcial: detecta menos o alarma ocasional.", c: "#5a92c9" },
-  { v: "Alta", d: "Equipo inoperante en un punto de control.", c: "#d99b45" },
-  { v: "Crítica", d: "Tienda sin protección o alarma constante en sala.", c: "#e0645e" },
+  { v: "Baja", d: "Molestia menor, el equipo sigue operando.", c: "#7f7968" },
+  { v: "Media", d: "Falla parcial: detecta menos o alarma ocasional.", c: "#4d86c0" },
+  { v: "Alta", d: "Equipo inoperante en un punto de control.", c: "#c27d1c" },
+  { v: "Crítica", d: "Tienda sin protección o alarma constante en sala.", c: "#d24e48" },
 ];
 const PREGUNTAS: { name: string; label: string; opts: [string, string][] }[] = [
   { name: "enciende", label: "¿La antena enciende?", opts: [["Sí", "Sí"], ["No", "No"], ["Intermitente", "Intermitente"]] },
@@ -27,7 +28,7 @@ const vacio = (): Form => ({ tienda: "", equipo: "", tipo: "", sub: "", prio: "M
 const Sec = ({ n, titulo, children }: { n: number; titulo: string; children: React.ReactNode }) => (
   <section className="panel px-[18px] py-4">
     <div className="mb-3.5 flex items-center gap-[9px]">
-      <span className="grid size-[22px] place-items-center rounded-md bg-accent-800 text-[11.5px] text-[#e7e5fe]">{n}</span>
+      <span className="grid size-[22px] place-items-center rounded-md bg-accent-800 text-[11.5px] text-[#3b2f8c]">{n}</span>
       <h5 className="m-0 text-[15px]">{titulo}</h5>
     </div>
     {children}
@@ -60,8 +61,8 @@ export function NuevaForm({ tiendas, sla, inicial }: { tiendas: Tienda[]; sla: n
 
   if (state.id) {
     return (
-      <div className="mx-auto my-10 flex max-w-[620px] flex-col items-start gap-4 rounded-xl bg-panel p-[34px] shadow-[inset_0_0_0_1px_#2c4a3a]">
-        <span className="grid size-[46px] place-items-center rounded-[11px] bg-[#23402f] text-[#a8dcbd]"><Icon name="check" size={24} /></span>
+      <div className="mx-auto my-10 flex max-w-[620px] flex-col items-start gap-4 rounded-xl bg-panel p-[34px] shadow-[inset_0_0_0_1px_#c9e4d4]">
+        <span className="grid size-[46px] place-items-center rounded-[11px] bg-[#d7ecdd] text-[#1f6b45]"><Icon name="check" size={24} /></span>
         <div>
           <h4 className="mb-1.5 text-[21px]">Solicitud ingresada correctamente</h4>
           <p className="m-0 max-w-[470px] text-[13.5px] text-mute">Tu ticket <span className="text-accent-300">{state.id}</span> quedó en la cola de asignación. La mesa de ayuda asigna un técnico dentro de la ventana comprometida de {sla} horas y recibirás aviso por correo en cada cambio de estado.</p>
@@ -99,7 +100,7 @@ export function NuevaForm({ tiendas, sla, inicial }: { tiendas: Tienda[]; sla: n
                 <option value="">Buscar y seleccionar tienda…</option>
                 {tiendas.map((x) => <option key={x.id}>{x.n}</option>)}
               </select>
-              {err.tienda && <p className="mt-1 mb-0 text-[11.5px] text-[#f2b5b0]">{err.tienda}</p>}
+              {err.tienda && <p className="mt-1 mb-0 text-[11.5px] text-[#a3312b]">{err.tienda}</p>}
             </div>
             <div className="field">
               <label htmlFor="equipo">Equipo instalado</label>
@@ -107,7 +108,7 @@ export function NuevaForm({ tiendas, sla, inicial }: { tiendas: Tienda[]; sla: n
                 <option value="">Selecciona la antena…</option>
                 {(t?.eq ?? []).map((e) => <option key={e.s} value={e.s}>{e.m} · {e.u} · {e.s}</option>)}
               </select>
-              {err.equipo && <p className="mt-1 mb-0 text-[11.5px] text-[#f2b5b0]">{err.equipo}</p>}
+              {err.equipo && <p className="mt-1 mb-0 text-[11.5px] text-[#a3312b]">{err.equipo}</p>}
             </div>
           </div>
           <p className="mt-2.5 mb-0 text-[11.5px] text-mute-3">Si el equipo no aparece en la lista, indícalo en la descripción con su número de serie y ubicación dentro del local.</p>
@@ -121,7 +122,7 @@ export function NuevaForm({ tiendas, sla, inicial }: { tiendas: Tienda[]; sla: n
                 <option value="">Selecciona una categoría…</option>
                 {TIPOS_FALLA.map((x) => <option key={x[0]}>{x[0]}</option>)}
               </select>
-              {err.tipo && <p className="mt-1 mb-0 text-[11.5px] text-[#f2b5b0]">{err.tipo}</p>}
+              {err.tipo && <p className="mt-1 mb-0 text-[11.5px] text-[#a3312b]">{err.tipo}</p>}
             </div>
             <div className="field">
               <label htmlFor="sub">Subcategoría</label>
@@ -138,7 +139,7 @@ export function NuevaForm({ tiendas, sla, inicial }: { tiendas: Tienda[]; sla: n
               {PRIOS.map((p) => (
                 <button key={p.v} type="button" role="radio" aria-checked={f.prio === p.v} onClick={() => set("prio", p.v)}
                   className="relative flex cursor-pointer flex-col gap-[5px] rounded-[9px] border border-line-2 bg-panel-2 px-[11px] py-2.5 text-left text-ink"
-                  style={f.prio === p.v ? { borderColor: "#9184d9", background: "color-mix(in srgb, #9184d9 10%, #1a1c2b)" } : undefined}>
+                  style={f.prio === p.v ? { borderColor: "#6050c4", background: "color-mix(in srgb, #6050c4 10%, #faf6ec)" } : undefined}>
                   <span className="flex items-center gap-1.5 text-[13px]"><span className="size-2 rounded-full" style={{ background: p.c }} />{p.v}</span>
                   <span className="text-[11px] leading-[1.35] text-mute">{p.d}</span>
                 </button>
@@ -152,7 +153,7 @@ export function NuevaForm({ tiendas, sla, inicial }: { tiendas: Tienda[]; sla: n
             <label htmlFor="desc">Descripción detallada del problema</label>
             <textarea id="desc" name="desc" className="input !min-h-[126px] leading-normal" value={f.desc} maxLength={2000} onChange={(e) => set("desc", e.target.value)} {...inv("desc")}
               placeholder="Cuéntanos desde cuándo ocurre, si es permanente o intermitente, si hubo corte de energía u obras en el local, y qué luces o indicadores muestra el equipo (por ejemplo: luz de red ámbar fija, pantalla apagada, pitido continuo)." />
-            {err.desc && <p className="mt-1 mb-0 text-[11.5px] text-[#f2b5b0]">{err.desc}</p>}
+            {err.desc && <p className="mt-1 mb-0 text-[11.5px] text-[#a3312b]">{err.desc}</p>}
           </div>
           <div className="grid grid-cols-2 gap-[13px] max-[700px]:grid-cols-1">
             {PREGUNTAS.map((q) => (
@@ -176,7 +177,7 @@ export function NuevaForm({ tiendas, sla, inicial }: { tiendas: Tienda[]; sla: n
             <span className="text-[11.5px] text-mute-3">JPG, PNG o MP4 · hasta 25 MB por archivo · máximo {MAX_ARCHIVOS} archivos</span>
             <input ref={fileRef} type="file" name="adjuntos" multiple accept="image/jpeg,image/png,video/mp4" className="hidden" onChange={(e) => agregar(e.target.files)} />
           </label>
-          {err.adj && <p className="mt-2 mb-0 text-[11.5px] text-[#f2b5b0]">{err.adj}</p>}
+          {err.adj && <p className="mt-2 mb-0 text-[11.5px] text-[#a3312b]">{err.adj}</p>}
           <div className="mt-[11px] flex flex-wrap gap-[7px]">
             {files.map((a, i) => (
               <button key={a.name + i} type="button" onClick={() => syncInput(files.filter((_, j) => j !== i))}
@@ -200,12 +201,12 @@ export function NuevaForm({ tiendas, sla, inicial }: { tiendas: Tienda[]; sla: n
       <aside className="panel sticky top-[74px] flex flex-col gap-3 p-4 max-[1100px]:static">
         <div>
           <div className="mb-2 flex items-baseline justify-between"><h5 className="sec-title m-0">Resumen de la solicitud</h5><span className="text-[11.5px] text-accent">{completado}%</span></div>
-          <div className="h-[5px] overflow-hidden rounded-[3px] bg-surface"><span className="block h-[5px] rounded-[3px] bg-accent transition-[width]" style={{ width: `${completado}%` }} /></div>
+          <div className="h-[5px] overflow-hidden rounded-[3px] bg-line"><span className="block h-[5px] rounded-[3px] bg-accent transition-[width]" style={{ width: `${completado}%` }} /></div>
         </div>
         <div className="flex flex-col gap-[9px]">
           {resumen.map((r) => (
             <div key={r.l} className="flex gap-[9px] border-b border-surface pb-[9px]">
-              <span className="mt-1.5 size-1.5 flex-none rounded-full" style={{ background: r.ok ? "#58b483" : "#3f424d" }} />
+              <span className="mt-1.5 size-1.5 flex-none rounded-full" style={{ background: r.ok ? "#35905f" : "#d3c9ad" }} />
               <div className="min-w-0"><div className="text-[10.5px] tracking-[.07em] text-mute-2 uppercase">{r.l}</div><div className="text-[12.5px] leading-[1.4] break-words text-ink-2">{r.v}</div></div>
             </div>
           ))}

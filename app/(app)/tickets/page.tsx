@@ -6,8 +6,8 @@ import { TicketsTable, type Fila } from "@/components/tickets-table";
 import { EmptyState, ErrorState, NuevaBtn, PageHead, Sk } from "@/components/ui";
 import { filtrarTickets, parseFiltros, type SP } from "@/lib/filtros";
 import { slaInfo } from "@/lib/format";
-import { listarTickets } from "@/lib/repo";
-import { getSucursal } from "@/lib/session";
+import { listarTecnicos, listarTickets, listarTiendas } from "@/lib/repo";
+import { getSucursal } from "@/lib/sucursal";
 
 export const metadata: Metadata = { title: "Tickets" };
 
@@ -18,9 +18,11 @@ const FILTRO_KEYS = ["q", "estado", "prio", "tienda", "tipo", "tec", "modelo", "
 export default async function Tickets({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const vista = (Array.isArray(sp.vista) ? sp.vista[0] : sp.vista) ?? "datos";
-  const f = parseFiltros(sp);
+  const [todos, tiendas, tecnicos] = await Promise.all([listarTickets(), listarTiendas(), listarTecnicos()]);
+  const opciones = { tiendas: tiendas.map((t) => t.n), tecnicos };
+  const f = parseFiltros(sp, opciones);
   const sucursal = await getSucursal();
-  const filt = filtrarTickets(listarTickets(), f, sucursal);
+  const filt = filtrarTickets(todos, f, sucursal);
   const totalPag = Math.max(1, Math.ceil(filt.length / POR_PAG));
   const page = Math.min(f.page, totalPag);
   const filas: Fila[] = filt.slice((page - 1) * POR_PAG, page * POR_PAG).map((t) => {
@@ -42,7 +44,7 @@ export default async function Tickets({ searchParams }: { searchParams: Promise<
         <NuevaBtn />
       </PageHead>
 
-      <TicketFilters f={f} />
+      <TicketFilters f={f} tiendas={opciones.tiendas} tecnicos={opciones.tecnicos} />
 
       {efectivo === "cargando" && (
         <div className="panel p-3.5">

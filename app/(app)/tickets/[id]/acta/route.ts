@@ -2,11 +2,11 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse, type NextRequest } from "next/server";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { SLA_HORAS } from "@/lib/data";
+import { getSesion } from "@/lib/auth";
+import { SLA_HORAS } from "@/lib/catalogos";
 import { slaInfo } from "@/lib/format";
 import { comentariosDe, lineaTiempoDe, ticketPorId } from "@/lib/repo";
-import { IdTicketSchema } from "@/lib/schemas";
-import { getSession } from "@/lib/session";
+import { entradaIdTicket } from "@/lib/validacion/tickets";
 
 /* Acta / ficha del ticket en PDF (pdf-lib). */
 function envolver(txt: string, font: PDFFont, size: number, ancho: number) {
@@ -23,9 +23,9 @@ function envolver(txt: string, font: PDFFont, size: number, ancho: number) {
 }
 
 export async function GET(_: NextRequest, ctx: { params: Promise<{ id: string }> }) {
-  if (!(await getSession())) return new NextResponse("No autorizado", { status: 401 });
-  const id = IdTicketSchema.safeParse((await ctx.params).id);
-  const t = id.success ? ticketPorId(id.data) : null;
+  if (!(await getSesion())) return new NextResponse("No autorizado", { status: 401 });
+  const id = entradaIdTicket.safeParse((await ctx.params).id);
+  const t = id.success ? await ticketPorId(id.data) : null;
   if (!t) return new NextResponse("Ticket no encontrado", { status: 404 });
 
   const pdf = await PDFDocument.create();

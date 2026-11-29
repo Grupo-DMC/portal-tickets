@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { OPT_ESTADOS, OPT_MODELOS, OPT_ORDEN, OPT_PRIOS, OPT_TECS, OPT_TIENDAS, OPT_TIPOS, type Filtros } from "@/lib/filtros";
+import { OPT_ESTADOS, OPT_MODELOS, OPT_ORDEN, OPT_PRIOS, OPT_TIPOS, opcionesFiltro, type Filtros } from "@/lib/filtros";
 import { Icon } from "./icons";
 import { useToast } from "./toast";
 
@@ -12,7 +12,8 @@ const CHIPS: [keyof Filtros, string, string][] = [
   ["tipo", "Tipo", "Todos"], ["tec", "Técnico", "Todos"], ["modelo", "Modelo", "Todos"], ["desde", "Desde", ""], ["hasta", "Hasta", ""],
 ];
 
-export function TicketFilters({ f }: { f: Filtros }) {
+export function TicketFilters({ f, tiendas, tecnicos }: { f: Filtros; tiendas: string[]; tecnicos: string[] }) {
+  const { OPT_TIENDAS, OPT_TECS } = opcionesFiltro({ tiendas, tecnicos });
   const router = useRouter();
   const path = usePathname();
   const sp = useSearchParams();
@@ -66,7 +67,7 @@ export function TicketFilters({ f }: { f: Filtros }) {
         <div className="mt-[11px] flex flex-wrap items-center gap-1.5 border-t border-line pt-[11px]">
           <span className="mr-[3px] text-[11px] tracking-[.08em] text-mute-2 uppercase">Filtros activos</span>
           {chips.map((c) => (
-            <Link key={c.k} href={quitar(c.k)} className="inline-flex items-center gap-1.5 rounded-md border border-accent-800 bg-[#221f36] py-[3px] pr-2 pl-2.5 text-[11.5px] text-accent-300">
+            <Link key={c.k} href={quitar(c.k)} className="inline-flex items-center gap-1.5 rounded-md border border-accent-800 bg-[#ece8fb] py-[3px] pr-2 pl-2.5 text-[11.5px] text-accent-300">
               {c.l}<Icon name="x" size={11} />
             </Link>
           ))}

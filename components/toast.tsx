@@ -19,8 +19,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <Ctx.Provider value={aviso}>
       {children}
       {msg && (
-        <div role="status" className="fixed right-[22px] bottom-[22px] z-[60] flex items-center gap-2.5 rounded-[10px] bg-surface px-[15px] py-[11px] text-[13px] shadow-[0_0_0_1px_#595d6c,0_16px_40px_rgba(0,0,0,.6)]">
-          <Icon name="check" size={17} className="text-[#a8dcbd]" />
+        <div role="status" className="fixed right-[22px] bottom-[22px] z-[60] flex items-center gap-2.5 rounded-[10px] bg-surface px-[15px] py-[11px] text-[13px] shadow-[0_0_0_1px_#d3c9ad,0_16px_40px_rgba(88,70,30,.18)]">
+          <Icon name="check" size={17} className="text-[#1f6b45]" />
           {msg}
         </div>
       )}

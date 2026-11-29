@@ -28,13 +28,13 @@ export const NuevaBtn = ({ href = "/tickets/nueva" }: { href?: string }) => (
 );
 
 const IconBox = ({ name, tone }: { name: IconName; tone: "ok" | "bad" | "neutral" }) => {
-  const t = { ok: ["#23402f", "#a8dcbd"], bad: ["#4d2731", "#f2b5b0"], neutral: ["#232532", "#9184d9"] }[tone];
+  const t = { ok: ["#d7ecdd", "#1f6b45"], bad: ["#f6d3cf", "#a3312b"], neutral: ["#fffefb", "#6050c4"] }[tone];
   return <span className="grid size-[46px] place-items-center rounded-[11px]" style={{ background: t[0], color: t[1] }}><Icon name={name} size={tone === "bad" ? 22 : 26} /></span>;
 };
 
 export function ErrorState({ titulo, texto, codigo, retry, extra }: { titulo: string; texto: string; codigo: string; retry: string; extra?: React.ReactNode }) {
   return (
-    <div role="alert" className="flex flex-col items-start gap-3 rounded-xl bg-panel p-10 shadow-[inset_0_0_0_1px_#4d2731]">
+    <div role="alert" className="flex flex-col items-start gap-3 rounded-xl bg-panel p-10 shadow-[inset_0_0_0_1px_#f6d3cf]">
       <IconBox name="warning" tone="bad" />
       <h4 className="m-0">{titulo}</h4>
       <p className="m-0 max-w-[520px] text-[13.5px] text-mute">{texto} <span className="text-accent-300">{codigo}</span>.</p>
@@ -45,7 +45,7 @@ export function ErrorState({ titulo, texto, codigo, retry, extra }: { titulo: st
 
 export function EmptyState({ icon, titulo, texto, cta, href }: { icon: IconName; titulo: string; texto: string; cta: string; href: string }) {
   return (
-    <div className="flex flex-col items-center gap-3.5 rounded-xl bg-panel px-6 py-[72px] text-center shadow-[inset_0_0_0_1px_#262838]">
+    <div className="flex flex-col items-center gap-3.5 rounded-xl bg-panel px-6 py-[72px] text-center shadow-[inset_0_0_0_1px_#e6dec9]">
       <IconBox name={icon} tone="neutral" />
       <h4 className="m-0">{titulo}</h4>
       <p className="m-0 max-w-[430px] text-[13.5px] text-mute">{texto}</p>

@@ -2,7 +2,7 @@
 
 Portal web para que los clientes de DMC (retail: Falabella, Líder, Paris, Sodimac, Preunic, etc.) reporten y den seguimiento a fallas de sus equipos de protección electrónica de artículos (pórticos antihurto SD‑8088, SD‑601, SD‑602, RF4210 TX/RX), con control de SLA, historial por ticket, reportes y generación de actas en PDF.
 
-> **Estado actual:** prototipo funcional que replica el diseño "Plataforma Tickets DMC". Los datos son **estáticos y en memoria** (`lib/data.ts`); la conexión a SQL Server está preparada pero aún no implementada. Ver [Roadmap](#roadmap--pendientes).
+> **Estado actual:** prototipo funcional que replica el diseño "Plataforma Tickets DMC". La arquitectura sigue la de `sys_tecnicos` (ver [`docs/ARQUITECTURA_REFERENCIA.md`](docs/ARQUITECTURA_REFERENCIA.md)). Los datos salen de un adaptador elegido con `DATA_SOURCE`: `mock` (demostración en memoria) o `db` (SQL Server en **solo lectura**; hay dominios aún sin tabla, ver [`docs/DATOS_PENDIENTES.md`](docs/DATOS_PENDIENTES.md)). Ver [Roadmap](#roadmap--pendientes).
 
 ---
 
@@ -62,25 +62,26 @@ Abre <http://localhost:3000>. Sin sesión serás redirigido a `/login`.
 
 ### Credenciales de demostración
 
-Mientras no exista la base de datos, el login valida contra una credencial fija definida en `lib/actions.ts` y `lib/data.ts` (usuario *Marcela Ortiz*, Jefa de prevención de pérdidas, Falabella). Consulta esos archivos para los valores. **Deben eliminarse antes de pasar a producción real.**
+Con `DATA_SOURCE=mock` el login valida contra la cuenta de demostración definida en `lib/data/mock/cuenta.ts` (usuario *Sofia Ayala*). **Con `DATA_SOURCE=db` esa cuenta no existe**: se autentica contra `seguridad.usuario`. No uses `mock` en un despliegue real.
 
 ## Variables de entorno
 
-Se definen en `.env.local` (ignorado por Git). La plantilla versionada es `.env.example`.
+La lista completa, con una descripción por variable, está en [`.env.example`](.env.example) (único archivo de entorno versionado; solo placeholders). En desarrollo copia a `.env.local`, que tiene prioridad sobre `.env.development`; ambos están en `.gitignore`. En producción se definen en Vercel, marcadas como secretas.
 
-| Variable | Obligatoria | Descripción |
+| Variable | Cuándo es obligatoria | Descripción |
 |---|---|---|
-| `SESSION_SECRET` | **Sí, en producción** | Clave para firmar la cookie de sesión (HMAC‑SHA256). Mínimo 32 caracteres. En desarrollo se usa un valor por defecto inseguro; en producción la app lanza error si falta. |
-| `DB_SERVER` | No (reservada) | Host de SQL Server. |
-| `DB_NAME` | No (reservada) | Nombre de la base de datos. |
-| `DB_USER` | No (reservada) | Usuario de la base de datos. |
-| `DB_PASSWORD` | No (reservada) | Contraseña de la base de datos. |
+| `DATA_SOURCE` | Producción | `mock` o `db`. Sin ella, en desarrollo se usa `mock`; en producción el servidor no arranca. |
+| `SESSION_SECRET` | Producción y `db` | Firma de la cookie de sesión (HMAC‑SHA256), mínimo 32 caracteres. `npm run secreto`. |
+| `DB_SERVER`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | `db` | Conexión a SQL Server. El login debe ser de **solo lectura**. |
+| `DB_PORT`, `DB_ENCRYPT`, `DB_TRUST_SERVER_CERT` | opcionales | Puerto (1433), TLS (true) y certificado. |
+| `DB_SCHEMA`, `DB_SCHEMA_CLIENTES`, `DB_SCHEMA_SEGURIDAD` | opcionales | Esquemas (`dmc` por defecto; en DMC_Core `tecnico`/`clientes`/`seguridad`). |
+| `DB_POOL_MAX`, `DB_POOL_IDLE_MS`, `DB_CONNECT_TIMEOUT_MS`, `DB_REQUEST_TIMEOUT_MS` | opcionales | Pool y tiempos. |
+| `PORTAL_CLIENTE_ID` | `db` | `clientes.cliente.id` del cliente que atiende el portal. |
+| `HEALTHCHECK_TOKEN` | opcional | Habilita `GET /api/salud` (con `Authorization: Bearer`). Sin ella la ruta responde 404. |
 
-Generar un secreto fuerte:
+Al arrancar, `instrumentation.ts` valida todo el entorno y, si falta algo, el servidor se detiene con un mensaje que lista **cada** variable faltante.
 
-```bash
-node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
-```
+Healthcheck: `curl -H "Authorization: Bearer $HEALTHCHECK_TOKEN" http://localhost:3000/api/salud` (con `db` ejecuta `SELECT 1`; nunca devuelve credenciales).
 
 ## Scripts
 
@@ -89,7 +90,10 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 | `npm run dev` | Servidor de desarrollo |
 | `npm run build` | Compilación de producción |
 | `npm run start` | Sirve la compilación de producción |
-| `npm run typecheck` | Verificación de tipos (`tsc --noEmit`) |
+| `npm run typecheck` | Verificación de tipos (`next typegen && tsc --noEmit`) |
+| `npm run lint` | ESLint |
+| `npm test` | Tests (Vitest); ninguno abre una conexión a la base |
+| `npm run secreto` | Genera un valor aleatorio para `SESSION_SECRET` |
 
 ## Funcionalidades
 
@@ -137,26 +141,32 @@ sys_tickets/
 │   ├── login/                 # Pantalla pública de acceso
 │   ├── layout.tsx  page.tsx  globals.css
 ├── components/                # UI compartida (charts, sidebar, topbar, tabla, toast…)
+├── app/actions/              # Server Actions (auth, sucursal, tickets): autorizan → validan → persisten
+├── app/api/salud/            # Healthcheck con token
 ├── lib/
-│   ├── actions.ts             # Server Actions (login, comentarios, estado, tickets…)
-│   ├── data.ts                # Datos estáticos del diseño (temporal)
-│   ├── repo.ts                # Capa de acceso a datos (en memoria hoy; SQL mañana)
-│   ├── schemas.ts             # Esquemas Zod de entrada
-│   ├── session.ts             # Cookie de sesión firmada
+│   ├── data/                  # Capa de datos: repositorio.ts (puerto), mock/ (demo), db/ (SQL Server, solo lectura), sql.ts
+│   ├── db/                    # config.ts, pool.ts, esquema.ts (objeto T)
+│   ├── validacion/            # Esquemas Zod de entrada
+│   ├── repo.ts                # Fachada asíncrona que usan páginas y acciones
+│   ├── auth.ts  session.ts  password.ts  roles.ts  permisos.ts
+│   ├── env.ts  log.ts  types.ts  catalogos.ts  ticket.ts
 │   ├── filtros.ts  format.ts  # Utilidades
+├── instrumentation.ts         # Valida el entorno al arrancar
+├── docs/                      # ARQUITECTURA_REFERENCIA.md, DATOS_PENDIENTES.md
+├── tests/                     # Vitest (unidad, acciones, api)
 ├── public/                    # Estáticos (dmc-logo.png)
 ├── proxy.ts                   # Barrera de autenticación (reemplaza a middleware)
 ├── next.config.ts             # Cabeceras de seguridad, CSP, paquetes externos
-├── .env.example               # Plantilla de variables de entorno
+├── .env.example               # Plantilla de variables de entorno (solo placeholders)
 └── AGENTS.md                  # Instrucciones para asistentes de IA
 ```
 
 ## Arquitectura
 
-- **Repositorio como frontera de datos.** Toda la app consume `lib/repo.ts`, nunca `lib/data.ts` directamente. Para conectar SQL Server solo hay que reemplazar el cuerpo de las funciones de `repo.ts` conservando las firmas.
-- **Server Actions** (`lib/actions.ts`) para mutaciones, con validación Zod y revalidación de rutas.
+- **Repositorio como frontera de datos.** La app consume `lib/repo.ts` (fachada asíncrona) y nunca un adaptador directamente. `DATA_SOURCE=mock|db` elige el adaptador (`lib/data/index.ts`) sin tocar ninguna pantalla. El adaptador `db` solo ejecuta `SELECT` (guardia en `lib/data/sql.ts`) y rechaza toda escritura con `SoloLecturaError`.
+- **Server Actions** (`app/actions/*`) para mutaciones: comprueban permiso (`lib/permisos.ts`), validan con Zod (`lib/validacion/*`) y revalidan rutas.
 - **Defensa en capas de autenticación:** `proxy.ts` bloquea toda ruta sin sesión válida; el layout `(app)` y los route handlers vuelven a verificar.
-- **Estado en memoria:** el store de tickets vive en `globalThis` y se reinicia al reiniciar el servidor. No es apto para múltiples instancias.
+- **Estado en memoria (solo `mock`):** el store de tickets vive en `globalThis` y se reinicia al reiniciar el servidor.
 
 ## Seguridad
 
@@ -169,7 +179,7 @@ sys_tickets/
 
 ## Modelo de datos
 
-Definido (por ahora) en `lib/data.ts`:
+Tipos en `lib/types.ts`; datos de demostración en `lib/data/mock/semilla.ts`; mapeo a la base en `lib/data/db/` (ver `docs/DATOS_PENDIENTES.md` para lo que aún no tiene tabla):
 
 - **Ticket**: id `TKT-AAAA-NNNN`, tienda, equipo (serie), estado, prioridad, tipo/subtipo de falla, descripción, técnico, fechas, horas transcurridas, comentarios, línea de tiempo, valoración.
 - **Tienda**: id, nombre, comuna, contacto y lista de equipos.
@@ -201,9 +211,11 @@ git commit -m "chore: commit inicial"
 
 ## Roadmap / pendientes
 
-- [ ] Conectar SQL Server (`mssql`) reemplazando el cuerpo de `lib/repo.ts`.
-- [ ] Autenticación real (usuarios en BD, hash de contraseñas, perfiles y alcance por tienda).
+- [x] Capa de datos con adaptadores `mock` / `db` (solo lectura).
+- [ ] Confirmar tablas de tickets, equipos, cotizaciones, despachos y credenciales (`docs/DATOS_PENDIENTES.md`).
+- [ ] Usuarios de clientes en BD (rol y vínculo a cliente/sucursal) y alcance por tienda.
+- [ ] Habilitar escritura (tickets, comentarios, auditoría) cuando se decida.
 - [ ] Rate limiting de login persistente (Redis/BD).
 - [ ] Persistencia y almacenamiento de adjuntos.
 - [ ] Notificaciones por correo en cambios de estado.
-- [ ] Pruebas automatizadas (unitarias y e2e).
+- [x] Pruebas unitarias (Vitest). [ ] Pruebas e2e.

@@ -1,44 +1,124 @@
 "use client";
 
-import { useActionState } from "react";
-import { loginAction, type LoginState } from "@/lib/actions";
+import { useActionState, useRef, useState } from "react";
+import { loginAction, type LoginState } from "@/app/actions/auth";
+import { Aviso, BotonEnviar, CampoClave, CampoTexto } from "./campos";
 
-export function LoginForm() {
-  const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, {});
+/** Mismo criterio que el servidor (z.email): solo se adelanta el mensaje, la decisión es de loginAction. */
+const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function validarCorreo(v: string): string {
+  if (!v) return "Ingresa tu correo corporativo.";
+  return CORREO.test(v) ? "" : "El correo no es válido. Revisa que esté completo, por ejemplo nombre@empresa.cl.";
+}
+
+type Props = {
+  /** Con datos de demostración (DATA_SOURCE=mock) llegan precargadas; con db no viaja ninguna clave al navegador. */
+  inicial: { correo: string; clave: string };
+  onForgot: () => void;
+  onShake: () => void;
+  /** Se llama al enviar credenciales válidas (lanza una ráfaga de ondas en el banner). */
+  onSubmit: () => void;
+};
+
+export function LoginForm({ inicial, onForgot, onShake, onSubmit }: Props) {
+  const [correo, setCorreo] = useState(inicial.correo);
+  const [clave, setClave] = useState(inicial.clave);
+  const [recordar, setRecordar] = useState(false);
+  const [errores, setErrores] = useState<{ correo?: string; clave?: string }>({});
+  const [alerta, setAlerta] = useState("");
+  const correoRef = useRef<HTMLInputElement>(null);
+  const claveRef = useRef<HTMLInputElement>(null);
+
+  const [, accion, enviando] = useActionState<LoginState, FormData>(async (previo, fd) => {
+    const r = await loginAction(previo, fd);
+    // Si el acceso es correcto loginAction redirige y no llega aquí.
+    if (r.error) {
+      setAlerta(r.error);
+      setClave("");
+      claveRef.current?.focus();
+      onShake();
+    }
+    return r;
+  }, {});
+
+  const limpiar = (campo: "correo" | "clave") => {
+    setErrores((e) => (e[campo] ? { ...e, [campo]: "" } : e));
+    setAlerta("");
+  };
+
+  function alEnviar(e: React.FormEvent<HTMLFormElement>) {
+    if (enviando) { e.preventDefault(); return; }
+    setAlerta("");
+    const sig = { correo: validarCorreo(correo.trim()), clave: clave ? "" : "Ingresa tu contraseña." };
+    setErrores(sig);
+    if (sig.correo || sig.clave) {
+      e.preventDefault();
+      (sig.correo ? correoRef : claveRef).current?.focus();
+      onShake();
+      return;
+    }
+    onSubmit();
+  }
+
   return (
-    <form action={action} className="w-full max-w-[372px]" noValidate>
-      <h3 className="mb-1.5 text-[25px]">Ingresar a la plataforma</h3>
-      <p className="mb-6 text-[13.5px] text-mute">Usa las credenciales entregadas por tu ejecutivo de cuenta.</p>
+    <div>
+      <h1>Iniciar sesión</h1>
+      <p className="dl-sub">Ingresa tus credenciales para continuar.</p>
 
-      {state.error && (
-        <div role="alert" className="mb-4 flex gap-[9px] rounded-[9px] bg-[#2c1e24] px-[13px] py-[11px] shadow-[inset_0_0_0_1px_#6b3540]">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#f2b5b0" strokeWidth="1.7" strokeLinecap="round" className="mt-px flex-none" aria-hidden>
-            <circle cx="12" cy="12" r="8.8" /><path d="M12 7.8v5.4" /><circle cx="12" cy="16.4" r=".9" fill="#f2b5b0" stroke="none" />
-          </svg>
-          <div className="text-[12.5px] leading-[1.45] text-[#f2b5b0]">{state.error}</div>
+      <Aviso>{alerta}</Aviso>
+
+      <form action={accion} onSubmit={alEnviar} noValidate>
+        <CampoTexto
+          ref={correoRef}
+          id="mail"
+          name="mail"
+          label="Correo corporativo"
+          icon="user"
+          inputMode="email"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={120}
+          autoFocus
+          placeholder="nombre@empresa.cl"
+          value={correo}
+          error={errores.correo}
+          onChange={(e) => { setCorreo(e.target.value); limpiar("correo"); }}
+        />
+
+        <CampoClave
+          ref={claveRef}
+          id="pass"
+          name="pass"
+          label="Contraseña"
+          autoComplete="current-password"
+          maxLength={128}
+          placeholder="Tu contraseña"
+          value={clave}
+          error={errores.clave}
+          onChange={(e) => { setClave(e.target.value); limpiar("clave"); }}
+        />
+
+        <div className="dl-row">
+          <label className="dl-check">
+            <input type="checkbox" id="recordar" name="recordar" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} />
+            <span>Mantener sesión</span>
+          </label>
+          <button className="dl-link" type="button" onClick={onForgot}>
+            ¿Olvidaste tu contraseña?
+          </button>
         </div>
-      )}
 
-      <div className="field mb-3.5">
-        <label htmlFor="mail">Correo corporativo</label>
-        <input id="mail" name="mail" type="email" autoComplete="username" required maxLength={120} className="input !min-h-10" placeholder="nombre@empresa.cl" defaultValue="m.ortiz@falabella.cl" />
-      </div>
-      <div className="field mb-3.5">
-        <label htmlFor="pass">Contraseña</label>
-        <input id="pass" name="pass" type="password" autoComplete="current-password" required maxLength={128} className="input !min-h-10" placeholder="••••••••" />
-      </div>
-      <div className="mb-[22px] flex items-center justify-between gap-3">
-        <label className="radio !text-[13px] text-ink-2">
-          <input type="checkbox" name="recordar" defaultChecked />
-          <span className="dot !rounded" />
-          Recordarme en este equipo
-        </label>
-        <a href="#recuperar" className="text-[13px]">¿Olvidaste tu contraseña?</a>
-      </div>
-      <button type="submit" disabled={pending} className="btn btn-primary btn-block !mt-0 !min-h-[42px]">{pending ? "Ingresando…" : "Ingresar"}</button>
-      <div className="mt-[18px] border-t border-line pt-4 text-xs leading-[1.6] text-mute-3">
-        Credenciales de demostración: <span className="text-ink-3">m.ortiz@falabella.cl</span> / <span className="text-ink-3">dmc2026</span>. Cualquier otra combinación muestra el estado de error.
-      </div>
-    </form>
+        <BotonEnviar cargando={enviando} flecha>Ingresar</BotonEnviar>
+      </form>
+
+      <p className="dl-help">¿Problemas para ingresar? Contacta al área de TI de Grupo DMC o a tu ejecutivo de cuenta.</p>
+      {inicial.correo && (
+        <p className="dl-demo-note">
+          Credenciales de demostración: <code>{inicial.correo}</code> / <code>{inicial.clave}</code>
+        </p>
+      )}
+    </div>
   );
 }

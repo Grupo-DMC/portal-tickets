@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { SLA_HORAS, USUARIO, USUARIOS_CUENTA } from "@/lib/data";
+import { exigirSesion } from "@/lib/auth";
+import { SLA_HORAS } from "@/lib/catalogos";
+import { usuariosCuenta } from "@/lib/repo";
 
 export const metadata: Metadata = { title: "Configuración" };
 
@@ -10,7 +12,8 @@ const AVISOS: [string, boolean][] = [
   ["Resumen semanal de incidencias por correo", false],
 ];
 
-export default function Configuracion() {
+export default async function Configuracion() {
+  const [{ usuario: USUARIO }, USUARIOS_CUENTA] = await Promise.all([exigirSesion(), usuariosCuenta()]);
   return (
     <>
       <div className="mb-4"><div className="kicker">Cuenta</div><h3 className="page-title">Configuración</h3></div>

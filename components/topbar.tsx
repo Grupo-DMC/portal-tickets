@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { logoutAction, sucursalAction } from "@/lib/actions";
+import { logoutAction } from "@/app/actions/auth";
+import { sucursalAction } from "@/app/actions/sucursal";
 import { Icon } from "./icons";
 
 type Notif = { t: string; d: string; c: string };
@@ -29,7 +30,7 @@ export function Topbar({ sucursal, opciones, notifs, user }: Props) {
   const toggle = (k: "suc" | "notif" | "user") => setOpen((o) => (o === k ? "" : k));
 
   return (
-    <header ref={ref} className="sticky top-0 z-30 flex items-center gap-3 bg-bg/90 px-[22px] py-[11px] shadow-[inset_0_-1px_0_#262838] backdrop-blur-[6px]">
+    <header ref={ref} className="sticky top-0 z-30 flex items-center gap-3 bg-bg/90 px-[22px] py-[11px] shadow-[inset_0_-1px_0_#e6dec9] backdrop-blur-[6px]">
       <form action="/tickets" method="get" role="search" className="relative max-w-[420px] flex-1">
         <Icon name="search" size={15} className="absolute top-[11px] left-2.5 text-mute-2" />
         <input name="q" className="input !bg-panel pl-8" placeholder="Buscar ticket, tienda, serie o técnico…" aria-label="Buscar" maxLength={80} />
@@ -54,13 +55,13 @@ export function Topbar({ sucursal, opciones, notifs, user }: Props) {
       <div className="relative">
         <button type="button" onClick={() => toggle("notif")} className="btn btn-secondary btn-icon relative" aria-label="Notificaciones" aria-expanded={open === "notif"}>
           <Icon name="bell" size={17} />
-          <span className="absolute top-1.5 right-[7px] size-[7px] rounded-full bg-bad shadow-[0_0_0_2px_#161826]" />
+          <span className="absolute top-1.5 right-[7px] size-[7px] rounded-full bg-bad shadow-[0_0_0_2px_#f7f2e7]" />
         </button>
         {open === "notif" && (
           <div className="menu top-[42px] !w-[340px] overflow-hidden !p-0">
-            <div className="px-[13px] py-2.5 text-[11px] tracking-[.09em] text-mute-2 uppercase shadow-[inset_0_-1px_0_#3f424d]">Notificaciones</div>
+            <div className="px-[13px] py-2.5 text-[11px] tracking-[.09em] text-mute-2 uppercase shadow-[inset_0_-1px_0_#d3c9ad]">Notificaciones</div>
             {notifs.map((n, i) => (
-              <div key={i} className="flex gap-2.5 px-[13px] py-[11px] shadow-[inset_0_-1px_0_#2c2e3b]">
+              <div key={i} className="flex gap-2.5 px-[13px] py-[11px] shadow-[inset_0_-1px_0_#e9e1cc]">
                 <span className="mt-1.5 size-1.5 flex-none rounded-full" style={{ background: n.c }} />
                 <div className="min-w-0"><div className="text-[13px] leading-snug">{n.t}</div><div className="mt-0.5 text-[11px] text-mute-2">{n.d}</div></div>
               </div>
@@ -72,7 +73,7 @@ export function Topbar({ sucursal, opciones, notifs, user }: Props) {
       <div className="relative">
         <button type="button" onClick={() => toggle("user")} aria-expanded={open === "user"}
           className="flex cursor-pointer items-center gap-[9px] rounded-[9px] border border-line-2 bg-transparent py-1 pr-2 pl-1 text-inherit">
-          <span className="grid size-7 flex-none place-items-center rounded-[7px] bg-accent-800 text-xs font-medium text-[#e7e5fe]">{user.iniciales}</span>
+          <span className="grid size-7 flex-none place-items-center rounded-[7px] bg-accent-800 text-xs font-medium text-[#3b2f8c]">{user.iniciales}</span>
           <span className="text-left leading-tight">
             <span className="block text-[12.5px]">{user.nombre}</span>
             <span className="block text-[10.5px] text-mute-2">{user.rol}</span>

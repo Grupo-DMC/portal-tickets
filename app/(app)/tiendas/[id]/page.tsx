@@ -3,20 +3,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { EstadoTag } from "@/components/ui";
-import { MESES, TIENDAS } from "@/lib/data";
 import { abierto } from "@/lib/format";
-import { listarTickets } from "@/lib/repo";
+import { listarTickets, obtenerEstadisticas, tiendaPorId } from "@/lib/repo";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  return { title: TIENDAS.find((t) => t.id === id)?.n ?? "Tienda" };
+  return { title: (await tiendaPorId(id))?.n ?? "Tienda" };
 }
 
 export default async function Tienda({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const td = TIENDAS.find((t) => t.id === id);
+  const td = await tiendaPorId(id);
   if (!td) notFound();
-  const tks = listarTickets().filter((t) => t.ti === td.id);
+  const [todos, { meses: MESES }] = await Promise.all([listarTickets(), obtenerEstadisticas()]);
+  const tks = todos.filter((t) => t.ti === td.id);
   const maxInc = Math.max(...td.inc, 1);
 
   return (
@@ -36,7 +36,7 @@ export default async function Tienda({ params }: { params: Promise<{ id: string 
                 {td.eq.map((e) => (
                   <tr key={e.s}>
                     <td className="!pl-4 text-ink">{e.m}</td><td className="text-mute tabular-nums">{e.s}</td><td className="text-ink-2">{e.u}</td>
-                    <td><span className="tag" style={e.on ? { background: "#23402f", color: "#a8dcbd" } : { background: "#4d2731", color: "#f2b5b0" }}>{e.on ? "En línea" : "Fuera de línea"}</span></td>
+                    <td><span className="tag" style={e.on ? { background: "#d7ecdd", color: "#1f6b45" } : { background: "#f6d3cf", color: "#a3312b" }}>{e.on ? "En línea" : "Fuera de línea"}</span></td>
                     <td className="text-mute tabular-nums">{e.sig}</td>
                     <td className="!pr-4 text-right"><Link href={`/tickets/nueva?tienda=${td.id}&equipo=${e.s}`} className="btn btn-ghost !text-xs">Reportar falla</Link></td>
                   </tr>
@@ -64,7 +64,7 @@ export default async function Tienda({ params }: { params: Promise<{ id: string 
         <aside className="flex flex-col gap-3">
           <section className="panel px-4 py-[15px]">
             <h6 className="mb-[11px] text-mute-2">Datos del local</h6>
-            <div className="mb-3 rounded-[9px] bg-panel-2 px-[13px] py-3 shadow-[inset_0_0_0_1px_#262838]">
+            <div className="mb-3 rounded-[9px] bg-panel-2 px-[13px] py-3 shadow-[inset_0_0_0_1px_#e6dec9]">
               <div className="text-[12.5px] leading-normal text-ink-2">{td.dir}<br />{td.com}, Región Metropolitana</div>
               <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${td.dir}, ${td.com}, Chile`)}`} target="_blank" rel="noopener noreferrer" className="mt-[7px] inline-block text-xs">Ver en el mapa →</a>
             </div>

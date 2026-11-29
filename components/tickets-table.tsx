@@ -27,7 +27,7 @@ export function TicketsTable({ filas, mostrarSLA, qs }: { filas: Fila[]; mostrar
   return (
     <>
       {marcados.length > 0 && (
-        <div className="mb-2.5 flex items-center gap-2.5 rounded-[9px] bg-[#221f36] px-3.5 py-[9px] shadow-[inset_0_0_0_1px_#423a6a]">
+        <div className="mb-2.5 flex items-center gap-2.5 rounded-[9px] bg-[#ece8fb] px-3.5 py-[9px] shadow-[inset_0_0_0_1px_#e5dffa]">
           <span className="text-[13px] text-accent-300">{marcados.length} ticket(s) seleccionados</span>
           <div className="ml-auto flex gap-[7px]">
             <button className="btn btn-secondary !text-[12.5px]" onClick={() => { aviso(`${marcados.length} ticket(s) enviados a la mesa de ayuda para reasignación`); setMarcados([]); }}>Solicitar reasignación</button>

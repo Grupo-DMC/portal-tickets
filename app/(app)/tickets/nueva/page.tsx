@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { SLA_HORAS, TIENDAS } from "@/lib/data";
+import { SLA_HORAS } from "@/lib/catalogos";
+import { listarTiendas } from "@/lib/repo";
 import { NuevaForm } from "./nueva-form";
 
 export const metadata: Metadata = { title: "Nueva solicitud" };
 
 export default async function Nueva({ searchParams }: { searchParams: Promise<{ tienda?: string; equipo?: string }> }) {
   const { tienda: tid, equipo } = await searchParams;
+  const TIENDAS = await listarTiendas();
   const t = TIENDAS.find((x) => x.id === tid);
   const inicial = t && t.eq.some((e) => e.s === equipo) ? { tienda: t.n, equipo: equipo! } : t ? { tienda: t.n, equipo: t.eq[0].s } : undefined;
   return (

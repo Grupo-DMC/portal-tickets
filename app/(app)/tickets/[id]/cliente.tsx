@@ -3,8 +3,8 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/icons";
 import { useToast } from "@/components/toast";
-import { comentarAction, estadoAction, valorarAction, type AccionTicket } from "@/lib/actions";
-import { ESTADOS } from "@/lib/data";
+import { comentarAction, estadoAction, valorarAction, type AccionTicket } from "@/app/actions/tickets";
+import { ESTADOS } from "@/lib/catalogos";
 
 export function Comentarios({ id }: { id: string }) {
   const aviso = useToast();
@@ -53,7 +53,7 @@ export function Valoracion({ id, inicial }: { id: string; inicial: number }) {
         {[1, 2, 3, 4, 5].map((i) => (
           <button key={i} type="button" role="radio" aria-checked={n === i} aria-label={`${i} de 5`} className="cursor-pointer border-0 bg-transparent p-0.5 leading-none"
             onClick={() => { setN(i); start(async () => aviso((await valorarAction(id, i)).aviso)); }}>
-            <Icon name={n >= i ? "starFill" : "star"} size={23} style={{ color: n >= i ? "#d99b45" : "#75798c" }} />
+            <Icon name={n >= i ? "starFill" : "star"} size={23} style={{ color: n >= i ? "#c27d1c" : "#7f7968" }} />
           </button>
         ))}
       </div>

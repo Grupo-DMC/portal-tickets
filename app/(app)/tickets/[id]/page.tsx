@@ -3,27 +3,27 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { EstadoTag, PrioDot } from "@/components/ui";
-import { SLA_HORAS } from "@/lib/data";
+import { SLA_HORAS } from "@/lib/catalogos";
 import { slaInfo, iniciales } from "@/lib/format";
 import { comentariosDe, lineaTiempoDe, listarTickets, ticketPorId } from "@/lib/repo";
-import { IdTicketSchema } from "@/lib/schemas";
+import { entradaIdTicket } from "@/lib/validacion/tickets";
 import { Comentarios, EstadoSelect, Valoracion } from "./cliente";
 
-const COL_TL = { crea: "#9184d9", asig: "#5a92c9", nota: "#9397ab", visita: "#d99b45", est: "#d99b45", res: "#58b483", cierre: "#75798c" };
+const COL_TL = { crea: "#6050c4", asig: "#4d86c0", nota: "#6e6859", visita: "#c27d1c", est: "#c27d1c", res: "#35905f", cierre: "#7f7968" };
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   return { title: (await params).id };
 }
 
 export default async function Detalle({ params }: { params: Promise<{ id: string }> }) {
-  const id = IdTicketSchema.safeParse((await params).id);
-  const t = id.success ? ticketPorId(id.data) : null;
+  const id = entradaIdTicket.safeParse((await params).id);
+  const t = id.success ? await ticketPorId(id.data) : null;
   if (!t) notFound();
 
   const s = slaInfo(t);
   const tl = lineaTiempoDe(t);
   const co = comentariosDe(t);
-  const previas = listarTickets().filter((x) => x.eq === t.eq && x.id !== t.id);
+  const previas = (await listarTickets()).filter((x) => x.eq === t.eq && x.id !== t.id);
   const e = t.equipo;
   const cerrado = t.est === "Resuelto" || t.est === "Cerrado";
   const T = t.tienda;
@@ -46,7 +46,7 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
             <span className="text-[10.5px] tracking-[.08em] text-mute-2 uppercase">SLA de respuesta</span>
             <span className="text-[12.5px]" style={{ color: s.fg }}>{s.txt}</span>
           </div>
-          <div className="h-[7px] overflow-hidden rounded bg-surface"><span className="block h-[7px] rounded" style={{ background: s.fg, width: `${s.pct}%` }} /></div>
+          <div className="h-[7px] overflow-hidden rounded bg-line"><span className="block h-[7px] rounded" style={{ background: s.fg, width: `${s.pct}%` }} /></div>
           <div className="mt-1.5 text-[11px] text-mute-3">Ventana comprometida de {SLA_HORAS} h · antigüedad {t.antig}</div>
         </div>
       </div>
@@ -75,8 +75,8 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
                 const cli = c.r === "Cliente";
                 return (
                   <div key={i} className="flex gap-[11px]">
-                    <span className="grid size-[30px] flex-none place-items-center rounded-lg text-[11.5px] text-[#e7e5fe]" style={{ background: cli ? "#3f424d" : "#423a6a" }}>{iniciales(c.a)}</span>
-                    <div className="min-w-0 flex-1 rounded-[9px] px-[13px] py-[11px]" style={{ background: cli ? "#232532" : "#1f2133", boxShadow: `inset 0 0 0 1px ${cli ? "#3f424d" : "#423a6a"}` }}>
+                    <span className="grid size-[30px] flex-none place-items-center rounded-lg text-[11.5px] text-[#3b2f8c]" style={{ background: cli ? "#d3c9ad" : "#e5dffa" }}>{iniciales(c.a)}</span>
+                    <div className="min-w-0 flex-1 rounded-[9px] px-[13px] py-[11px]" style={{ background: cli ? "#fffefb" : "#f1eadb", boxShadow: `inset 0 0 0 1px ${cli ? "#d3c9ad" : "#e5dffa"}` }}>
                       <div className="mb-[5px] flex items-center gap-2">
                         <span className="text-[12.5px]">{c.a}</span><span className="tag tag-neutral !text-[10px]">{c.r}</span>
                         <span className="ml-auto text-[11px] text-mute-3">{c.d}</span>
@@ -84,7 +84,7 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
                       <p className="m-0 text-[13px] leading-normal whitespace-pre-line text-ink-2">{c.x}</p>
                       {!!c.adj?.length && (
                         <div className="mt-[9px] flex flex-wrap gap-1.5">
-                          {c.adj.map((a) => <span key={a} className="inline-flex items-center gap-1.5 rounded-md bg-panel-2 px-2 py-1 text-[11.5px] text-ink-3 shadow-[inset_0_0_0_1px_#3f424d]"><Icon name="image" size={12} className="text-accent" />{a}</span>)}
+                          {c.adj.map((a) => <span key={a} className="inline-flex items-center gap-1.5 rounded-md bg-panel-2 px-2 py-1 text-[11.5px] text-ink-3 shadow-[inset_0_0_0_1px_#d3c9ad]"><Icon name="image" size={12} className="text-accent" />{a}</span>)}
                         </div>
                       )}
                     </div>
@@ -96,7 +96,7 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
           </section>
 
           {cerrado && (
-            <section className="panel px-[18px] py-4 !shadow-[inset_0_0_0_1px_#2c4a3a]">
+            <section className="panel px-[18px] py-4 !shadow-[inset_0_0_0_1px_#c9e4d4]">
               <h5 className="sec-title mb-[5px]">¿Cómo fue la atención?</h5>
               <p className="mb-3 text-[12.5px] text-mute">Tu valoración se comparte con el técnico asignado y con el supervisor de servicio.</p>
               <Valoracion id={t.id} inicial={t.valoracion ?? 0} />
@@ -121,7 +121,7 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
             {previas.length ? (
               <div className="flex flex-col gap-[9px]">
                 {previas.map((p) => (
-                  <Link key={p.id} href={`/tickets/${p.id}`} className="flex flex-col gap-[3px] rounded-lg bg-panel-2 px-2.5 py-[9px] text-ink shadow-[inset_0_0_0_1px_#262838]">
+                  <Link key={p.id} href={`/tickets/${p.id}`} className="flex flex-col gap-[3px] rounded-lg bg-panel-2 px-2.5 py-[9px] text-ink shadow-[inset_0_0_0_1px_#e6dec9]">
                     <span className="flex items-center gap-[7px] text-[12.5px]"><span className="tabular-nums text-accent-300">{p.id}</span><EstadoTag est={p.est} small /></span>
                     <span className="text-[11.5px] text-mute">{p.tipo} · {p.cre}</span>
                   </Link>
