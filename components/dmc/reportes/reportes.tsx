@@ -202,7 +202,7 @@ export function Reportes({ a, meses }: { a: Analisis; meses: Mes[] }) {
               {filas.map((r) => (
                 <tr key={r.id} tabIndex={0} aria-label={`Ver tickets de ${r.nombre}`} onClick={() => router.push(r.href)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); router.push(r.href); } }}>
-                  <td className="rp-t"><b><Link href={`/portal/tiendas/${encodeURIComponent(r.id)}`} onClick={(e) => e.stopPropagation()} style={{ color: "inherit" }} title="Ver la ficha de la tienda">{r.nombre}</Link></b><small>{r.lugar}</small></td>
+                  <td className="rp-t"><b><Link href={`/portal/tiendas/${encodeURIComponent(r.id)}`} onClick={(e) => e.stopPropagation()} style={{ color: "inherit", textDecoration: "none" }} title="Ver la ficha de la tienda">{r.nombre}</Link></b><small>{r.lugar}</small></td>
                   <td className="n rp-num" data-l="Tickets"><b>{r.n}</b><small>{r.abiertos ? `${r.abiertos} ${plural(r.abiertos, "abierto", "abiertos")}` : "Al día"}</small></td>
                   <td className="c-sla" data-l="Resueltos a tiempo">{slaCelda(r.sla)}</td>
                   <td className="n" data-l="Resolución">{dur(r.res)}</td>

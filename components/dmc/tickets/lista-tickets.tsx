@@ -235,7 +235,7 @@ export function ListaTickets(p: PropsLista) {
                       </span>
                     </td>
                     <td className="c-ti tl-t">
-                      <Link className="tl-b" href={`/portal/tiendas/${encodeURIComponent(t.tiendaId)}`} style={{ color: "inherit" }} title="Ver la ficha de la tienda">{t.tiendaN}</Link>
+                      <Link className="tl-b" href={`/portal/tiendas/${encodeURIComponent(t.tiendaId)}`} style={{ color: "inherit", textDecoration: "none" }} title="Ver la ficha de la tienda">{t.tiendaN}</Link>
                       <span className="tl-s" title={t.serie ? `Serie ${t.serie}` : ""}>{t.equipo}</span>
                     </td>
                     <td className="c-tec">

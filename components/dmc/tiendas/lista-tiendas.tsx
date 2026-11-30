@@ -103,7 +103,8 @@ export function ListaTiendas({ filtros, filas, kpis, zonas, sub }: {
                 </td>
                 <td className="n c-tk ti-num" data-l="Tickets 12 m">
                   <b>{i.tk12}</b>
-                  <span className="ti-s">{i.abiertos ? `${i.abiertos} ${plural(i.abiertos, "abierto", "abiertos")}` : "al día"} · {i.aTiempo} a tiempo</span>
+                  <span className="ti-s">{i.abiertos ? `${i.abiertos} ${plural(i.abiertos, "abierto", "abiertos")}` : "al día"}</span>
+                  <span className="ti-s" title="Resueltos dentro de 48 h, últimos 12 meses">{i.aTiempo} a tiempo</span>
                 </td>
                 <td className="c-ul" data-l="Última intervención">
                   {i.ult
