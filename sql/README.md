@@ -52,3 +52,9 @@ Si se aprueban: copiarlas a `DataGripProjects/DMC/migracion/tickets/`, sumarlas 
 
 Lo que el Sistema de Tickets necesita y la base todavía no tiene está en
 [`../docs/DATOS_PENDIENTES.md`](../docs/DATOS_PENDIENTES.md). Cualquier cambio se conversa antes.
+
+### 009 · índices del portal del cliente (propuesta)
+
+`009_tickets_indices_portal.sql` agrega índices para las pantallas Tickets, Tiendas y
+Reportes (fallas repetidas por equipo, eventos por tipo, ticket anterior) y la vista
+`v_ticket_repetido`. Solo crea objetos; no cambia datos. Correr después de 001 a 008.

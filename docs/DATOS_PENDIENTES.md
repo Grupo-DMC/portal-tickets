@@ -61,3 +61,15 @@ Conviene reducirlo a lectura más las columnas que "Mi cuenta" deba escribir.
 - El login aún no consulta `seguridad.usuario_cliente`: ver `propuestas/login-cuentas-cliente.diff`.
 - Las pantallas anteriores filtran por `PORTAL_CLIENTE_ID`, no por la cuenta: antes de habilitar
   cuentas de cliente hay que bloquearlas para ellas.
+
+## Portal del cliente: Tickets, Tiendas y Reportes (2026-11-30)
+
+Lo que las pantallas toman de lo más cercano que existe en DMC_Core:
+
+- **Zona de la tienda**: no hay columna "zona"; se usa `clientes.sucursal.region`.
+- **Duración de la visita** ("N min en tienda"): no se lee; `tecnico.visita_ejecucion`
+  no se revisó. La intervención muestra el trabajo solicitado.
+- **Cierre automático a las 72 h**: la pantalla muestra "Cerrado" pasado ese plazo,
+  pero la base sigue en `RESUELTO` hasta que alguien lo cierre. Falta un proceso
+  programado que lo persista.
+- **Fecha "técnico en tienda"**: sale del primer `ticket_evento` de tipo `visita`.

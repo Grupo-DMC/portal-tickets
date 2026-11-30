@@ -4,7 +4,7 @@
 
 import { ESTADOS, PRIOS, SLA_H, TIPOS, type Estado, type Prioridad, type TipoFalla } from "./catalogos";
 import { DIA, normalizar } from "./formato";
-import { edadH, esPrueba, estadoOf, resueltoT, slaInfo, tiposOf, tiposTxt, type Ticket } from "./tickets";
+import { edadH, esPrueba, estadoOf, resueltoT, slaInfo, tiposTxt, type Ticket } from "./tickets";
 
 export const PESTANAS = [
   ["todos", "Todos"], ["ingresado", "Ingresados"], ["asignado", "Asignados"], ["en_visita", "En visita"],
@@ -126,7 +126,8 @@ export function filtrarBase(tickets: Ticket[], f: FiltrosLista, c: Contexto): Ti
     if (f.test && esPrueba(t, c.nombreTienda(t.tienda))) return false;
     if (f.tienda && t.tienda !== f.tienda) return false;
     if (f.tec && (f.tec === SIN_TECNICO ? t.tecnico : t.tecnico !== f.tec)) return false;
-    if (f.tipos.length && !f.tipos.some((k) => tiposOf(t).includes(k))) return false;
+    // Como el prototipo (y Reportes): se filtra por la falla principal.
+    if (f.tipos.length && !f.tipos.includes(t.tipo)) return false;
     if (f.prios.length && !f.prios.includes(t.prio)) return false;
     if (f.sit === "vigentes" && resueltoT(t, c.ahora)) return false;
     if (f.sit === "sla" && (resueltoT(t, c.ahora) || edadH(t, c.ahora) <= SLA_H)) return false;

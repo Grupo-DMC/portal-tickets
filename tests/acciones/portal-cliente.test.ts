@@ -30,6 +30,8 @@ import { comentarAction, confirmarAction, reabrirAction } from "@/app/actions/po
 import { GET as exportarTickets } from "@/app/(dmc)/portal/tickets/exportar/route";
 import { GET as exportarTiendas } from "@/app/(dmc)/portal/tiendas/exportar/route";
 import { armarFicha } from "@/lib/dmc/tiendas";
+import { GET as exportarReportes } from "@/app/(dmc)/portal/reportes/exportar/route";
+import { analizar, informesMensuales, leerFiltrosRp } from "@/lib/dmc/reportes";
 import { aplicar, leerFiltros } from "@/lib/dmc/lista";
 import { contexto } from "@/lib/dmc/portal";
 import { datosDe, datosPortal, ticketDe } from "@/lib/dmc/servidor/datos";
@@ -179,5 +181,47 @@ describe("acciones del detalle (demo)", () => {
     cuenta = { clienteId: 2, nombre: "Otra Empresa" };
     const { datos } = await datosPortal();
     expect(datos.tickets).toHaveLength(0);
+  });
+});
+
+describe("Reportes", () => {
+  it("los totales cuadran con la lista de Tickets usando los mismos filtros", async () => {
+    const d = await datosDe(PUMA);
+    const c = contexto(d);
+    for (const per of [3, 6, 12]) {
+      const a = analizar(d, leerFiltrosRp(new URLSearchParams(`per=${per}`)));
+      const lista = (qs: string) => aplicar(d.tickets, leerFiltros(new URLSearchParams(qs)), c).lista.length;
+      // Total del período = lista desde el inicio del período, sin datos de prueba.
+      expect(lista(`desde=${a.desde}`)).toBe(a.metricas.n);
+      // Cada tienda y cada falla: su enlace abre exactamente esa cantidad de tickets.
+      for (const r of a.filas) expect(lista(new URL(r.href, "http://x").search.slice(1))).toBe(r.n);
+      for (const r of a.fallas) expect(lista(new URL(r.href, "http://x").search.slice(1))).toBe(r.v);
+      expect(a.filas.reduce((s2, r) => s2 + r.n, 0)).toBe(a.metricas.n);
+    }
+  });
+
+  it("'a tiempo' es resuelto en 48 h o menos y los de prueba no cuentan", async () => {
+    const d = await datosDe(PUMA);
+    const a = analizar(d, leerFiltrosRp(new URLSearchParams("per=12")));
+    expect(a.lista.some((t) => t.test)).toBe(false);
+    const resueltos = a.lista.filter((t) => t.resuelto !== null && t.resuelto <= d.ahora);
+    expect(a.metricas.ok).toBe(resueltos.filter((t) => t.resuelto! - t.creado <= 48 * 3600e3).length);
+    expect(a.metricas.ok + a.metricas.bad + a.metricas.pend).toBe(a.metricas.n);
+  });
+
+  it("otra empresa no ve reportes ajenos (pantalla, CSV y PDF)", async () => {
+    const ajena = await datosDe(OTRA);
+    expect(analizar(ajena, leerFiltrosRp(new URLSearchParams())).metricas.n).toBe(0);
+    expect(informesMensuales(ajena).every((m) => m.n === 0)).toBe(true);
+    const mes = informesMensuales(await datosDe(PUMA))[1].clave;
+    cuenta = { clienteId: 2, nombre: "Otra Empresa" };
+    for (const q of ["informe=tickets", "informe=tiendas", `informe=mes&mes=${mes}&formato=csv`]) {
+      const t = await leerTexto(await exportarReportes(new Request(`http://x/portal/reportes/exportar?${q}`)));
+      expect(t.trim().split("\r\n")).toHaveLength(1);
+    }
+    await exportarReportes(new Request(`http://x/portal/reportes/exportar?informe=mes&mes=${mes}&formato=pdf`));
+    const pdf = JSON.stringify(bloquesPdf.at(-1));
+    expect(pdf).toContain('"Tickets","0"');
+    expect(pdf).not.toContain("Costanera");
   });
 });
