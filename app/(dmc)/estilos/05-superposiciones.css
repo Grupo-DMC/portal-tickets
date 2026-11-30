@@ -1,0 +1,48 @@
+/* Extraído de docs/prototipo/sistema-tickets.html. No reutiliza estilos del resto de la app. */
+/* Paneles laterales */
+.ov{position:fixed;inset:0;background:rgba(35,26,41,.42);z-index:70;opacity:0;pointer-events:none;transition:opacity .2s}
+.ov.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--paper);z-index:80;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease;visibility:hidden}
+.sheet.on{transform:none;visibility:visible}
+.m-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 22px 16px;border-bottom:1px solid var(--line)}
+.m-head h2{margin:0;font:600 20px var(--f-title)}
+.m-head p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.m-body{flex:1;overflow:auto;padding:20px 22px}
+.m-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px;border-top:1px solid var(--line);background:var(--paper)}
+.sec{margin-bottom:22px}
+.sec-h{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:8px 12px;border-radius:10px;background:var(--lilac-soft);color:var(--purple-deep);font:600 14px var(--f-title)}
+.sec-h b{width:22px;height:22px;border-radius:6px;background:var(--purple);color:#fff;display:grid;place-items:center;font-size:12px}
+.sec-h small{margin-left:auto;font:500 12px var(--f-text);color:var(--muted)}
+.dl{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;margin:0}
+.dl div{min-width:0}
+.dl dt{font-size:12px;color:var(--muted);margin-bottom:3px}
+.dl dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.box{padding:12px 14px;border-radius:10px;background:var(--canvas);line-height:1.5}
+.sla-box{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:10px;margin-bottom:18px;font-size:13px;line-height:1.4}
+.sla-box svg{width:18px;height:18px;flex:none;margin-top:1px}
+.sla-box.ok{background:var(--green-soft);color:var(--green)}
+.sla-box.bad{background:var(--red-soft);color:var(--red)}
+.sla-box.done{background:var(--canvas);color:var(--muted)}
+.sla-box b{display:block;color:inherit}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{position:relative;padding:0 0 16px 26px}
+.tl li::before{content:"";position:absolute;left:5px;top:16px;bottom:-2px;width:2px;background:var(--track)}
+.tl li:last-child::before{display:none}
+.tl li::after{content:"";position:absolute;left:0;top:4px;width:12px;height:12px;border-radius:50%;background:var(--paper);border:2px solid var(--purple)}
+.tl li.pend::after{border-color:var(--line)}
+.tl li.pend{color:var(--muted)}
+.tl b{display:block;font-weight:600}
+.tl span{font-size:12px;color:var(--muted)}
+.files{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.file{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+.file span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file small{color:var(--muted)}
+.file button{border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:2px}
+.file button svg{width:16px;height:16px}
+.drop{display:flex;align-items:center;justify-content:center;gap:10px;height:64px;border:1px dashed var(--lilac);border-radius:12px;background:#FCFAFD;color:var(--purple);font-weight:600;cursor:pointer}
+.drop svg{width:18px;height:18px}
+.drop:focus-within{box-shadow:var(--ring)}
+.cnt{font-size:12px;color:var(--muted);text-align:right}
+
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:11px 16px;border-radius:10px;font-weight:500;z-index:95;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100% - 32px)}
+#toast.on{opacity:1;transform:translate(-50%,0)}

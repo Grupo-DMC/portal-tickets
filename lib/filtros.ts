@@ -1,6 +1,6 @@
-import { TIENDAS, TECNICOS, TIPOS_FALLA, ESTADOS, PRIORIDADES, MODELOS } from "./data";
+import { ESTADOS, MODELOS, TIPOS_FALLA } from "./catalogos";
 import { pesoPrio } from "./format";
-import type { TicketRow } from "./repo";
+import type { TicketRow } from "./types";
 
 export type Filtros = {
   q: string; estado: string; prio: string; tienda: string; tipo: string; tec: string; modelo: string;
@@ -14,16 +14,20 @@ const fecha = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
 
 export const OPT_ESTADOS = ["Todos", ...ESTADOS];
 export const OPT_PRIOS = ["Todas", "Crítica", "Alta", "Media", "Baja"];
-export const OPT_TIENDAS = ["Todas", ...TIENDAS.map((t) => t.n)];
 export const OPT_TIPOS = ["Todos", ...TIPOS_FALLA.map((t) => t[0])];
-export const OPT_TECS = ["Todos", ...TECNICOS];
 export const OPT_MODELOS = ["Todos", ...MODELOS];
 export const OPT_ORDEN = [
   { v: "antig", l: "Mayor antigüedad" }, { v: "nuevo", l: "Más recientes" },
   { v: "prio", l: "Mayor prioridad" }, { v: "sinresp", l: "Más tiempo sin respuesta" },
 ];
 
-export function parseFiltros(sp: SP): Filtros {
+export type OpcionesFiltro = { tiendas: string[]; tecnicos: string[] };
+
+/* Listas de los selectores que dependen de los datos (tiendas y técnicos). */
+export const opcionesFiltro = (o: OpcionesFiltro) => ({ OPT_TIENDAS: ["Todas", ...o.tiendas], OPT_TECS: ["Todos", ...o.tecnicos] });
+
+export function parseFiltros(sp: SP, opciones: OpcionesFiltro): Filtros {
+  const { OPT_TIENDAS, OPT_TECS } = opcionesFiltro(opciones);
   return {
     q: one(sp.q).slice(0, 80),
     estado: pick(one(sp.estado), OPT_ESTADOS, "Todos"),

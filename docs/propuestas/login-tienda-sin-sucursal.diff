@@ -1,0 +1,16 @@
+Propuesta SIN APLICAR (toca el login: lib/data/db/usuarios.ts). Necesita tu OK.
+
+Hoy una cuenta CLIENTE_TIENDA sin tienda asignada en tickets.usuario_sucursal se trata como
+inexistente: no puede ingresar, así que no llega al aviso "Tu cuenta aún no tiene una tienda
+asignada" que muestra /local. Con este cambio entra, ve ese aviso y ningún dato.
+
+--- a/lib/data/db/usuarios.ts
++++ b/lib/data/db/usuarios.ts
+@@ function mapearCliente(f: FilaCliente): Credencial | null {
+   const sucursales = (f.sucursales ?? "").split(",").filter(Boolean).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+-  // Un encargado sin tienda asignada no tiene nada que ver: se trata como inexistente.
+-  if (roles[0] === "CLIENTE_TIENDA" && sucursales.length === 0) return null;
+   const nombre = f.nombre.trim() || f.email;
+
+También habría que cambiar la prueba "un encargado de tienda sin tienda asignada no entra"
+(tests/acciones/cuentas-db.test.ts) para que espere que SÍ entra, con sucursales vacías.

@@ -1,0 +1,200 @@
+/* Layout: banner fotográfico con velo morado a la izquierda; formulario sobre blanco a la derecha, con el logo oficial encabezándolo. Siempre en tema claro. */
+.dl-shell{
+  --purple-950:#2A0A36; --purple-800:#4F1762; --purple-700:#6A1F7E; --purple-600:#7C2D92; --purple-300:#C39BD3; --purple-50:#F7F1FA;
+  --bg:#FFFFFF; --field:#FFFFFF; --field-hover:#FCFAFD;
+  --ink:#231A29; --muted:#6B6272; --line:#E2DAE7; --line-strong:#CDBFD6;
+  --accent:#6A1F7E; --accent-soft:#F3EAF7;
+  --btn:#6A1F7E; --btn-hover:#5A176C; --btn-ink:#FFFFFF;
+  --danger:#B3261E; --danger-soft:#FDECEA; --ok:#1B7A4E; --ok-soft:#E5F4EC;
+  --ring:rgba(124,45,146,.22);
+  --font-display:var(--font-outfit),'Outfit','Segoe UI',system-ui,sans-serif;
+  --font-body:var(--font-figtree),'Figtree','Segoe UI',system-ui,sans-serif;
+  color-scheme:light;
+}
+
+.dl-shell *{box-sizing:border-box}
+.dl-shell{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+.dl-shell button,.dl-shell input{font-family:inherit;font-size:inherit}
+.dl-shell svg.dl-i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.dl-shell [hidden]{display:none !important}
+
+.dl-shell{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(460px,.85fr);height:100%;height:100dvh;overflow:hidden}
+
+/* ---------- Banner ---------- */
+.dl-shell .dl-brand{
+  position:relative;isolation:isolate;overflow:hidden;color:#fff;
+  display:flex;flex-direction:column;justify-content:flex-end;
+  padding:clamp(32px,4.5vw,64px);background:var(--purple-950)
+}
+.dl-shell .dl-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 58%;z-index:-3;display:block}
+.dl-shell .dl-brand::before{
+  content:"";position:absolute;inset:0;z-index:-2;
+  background:
+    linear-gradient(180deg,rgba(42,10,54,.55) 0%,rgba(79,23,98,.38) 38%,rgba(42,10,54,.94) 100%),
+    linear-gradient(115deg,rgba(124,45,146,.55) 0%,rgba(42,10,54,.15) 70%);
+}
+.dl-shell .dl-waves{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:block}
+.dl-shell .dl-brand-copy{max-width:31rem}
+.dl-shell .dl-brand-kicker{display:inline-flex;align-items:center;gap:10px;margin:0 0 18px;font-size:.75rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--purple-300)}
+.dl-shell .dl-brand-kicker::before{content:"";width:28px;height:2px;border-radius:2px;background:var(--purple-300)}
+.dl-shell .dl-brand-copy h2{margin:0 0 14px;font-family:var(--font-display);font-weight:300;font-size:clamp(2rem,3.1vw,2.9rem);line-height:1.1;letter-spacing:-.015em;text-wrap:balance}
+.dl-shell .dl-brand-copy p{margin:0;color:rgba(255,255,255,.82);font-size:1.0625rem;max-width:27rem}
+
+/* ---------- Formulario ---------- */
+.dl-shell .dl-panel{display:flex;flex-direction:column;min-width:0;min-height:0;padding:clamp(14px,3vh,36px) clamp(20px,5vw,72px)}
+.dl-shell .dl-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:clamp(8px,2vh,24px) 0}
+.dl-shell .dl-form-wrap{width:100%;max-width:392px;animation:dl-rise .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes dl-rise{from{transform:translateY(12px)}to{transform:none}}
+.dl-shell .dl-form-wrap.dl-shake{animation:dl-shake .45s}
+@keyframes dl-shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+
+.dl-shell .dl-logo{display:block;width:clamp(150px,22vh,196px);max-width:70%;height:auto;margin:0 0 clamp(16px,4.5vh,40px)}
+
+.dl-shell h1{margin:0;font-family:var(--font-display);font-weight:400;font-size:2rem;line-height:1.15;letter-spacing:-.015em;text-wrap:balance}
+.dl-shell h1:focus{outline:none}
+.dl-shell .dl-sub{margin:6px 0 clamp(14px,3.4vh,30px);color:var(--muted);font-size:.9375rem}
+
+.dl-shell .dl-field{display:grid;gap:6px;margin-bottom:clamp(10px,2vh,18px)}
+.dl-shell .dl-field > label{font-size:.8125rem;font-weight:600;color:var(--ink)}
+.dl-shell .dl-control{position:relative;display:flex;align-items:center}
+.dl-shell .dl-control .dl-ico{position:absolute;left:15px;width:18px;height:18px;color:var(--muted);pointer-events:none;transition:color .2s}
+.dl-shell .dl-control input{
+  width:100%;height:50px;padding:0 15px 0 44px;border:1.5px solid var(--line);border-radius:12px;
+  background:var(--field);color:var(--ink);font-size:1rem;
+  transition:border-color .2s,box-shadow .2s,background-color .2s
+}
+.dl-shell .dl-control.dl-has-action input{padding-right:50px}
+.dl-shell .dl-control input::placeholder{color:#9C93A3}
+.dl-shell .dl-control input:hover{border-color:var(--line-strong);background:var(--field-hover)}
+.dl-shell .dl-control input:focus{outline:none;border-color:var(--accent);background:var(--field);box-shadow:0 0 0 4px var(--ring)}
+.dl-shell .dl-control:focus-within .dl-ico{color:var(--accent)}
+.dl-shell .dl-control input[aria-invalid="true"]{border-color:var(--danger)}
+.dl-shell .dl-control input[aria-invalid="true"]:focus{box-shadow:0 0 0 4px var(--danger-soft)}
+.dl-shell .dl-control input:-webkit-autofill,
+.dl-shell .dl-control input:-webkit-autofill:hover,
+.dl-shell .dl-control input:-webkit-autofill:focus{-webkit-text-fill-color:var(--ink);-webkit-box-shadow:0 0 0 40px var(--field) inset;caret-color:var(--ink);transition:background-color 9999s}
+.dl-shell .dl-control input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 40px var(--field) inset,0 0 0 4px var(--ring)}
+.dl-shell .dl-reveal{position:absolute;right:7px;width:38px;height:38px;display:grid;place-items:center;border:0;border-radius:9px;background:none;color:var(--muted);cursor:pointer;transition:color .2s,background .2s}
+.dl-shell .dl-reveal:hover{color:var(--accent);background:var(--accent-soft)}
+.dl-shell .dl-reveal:focus-visible{outline:2px solid var(--accent);outline-offset:0}
+
+.dl-shell .dl-msg,.dl-shell .dl-note{margin:0;display:flex;gap:6px;align-items:flex-start;font-size:.8125rem;line-height:1.4}
+.dl-shell .dl-msg{color:var(--danger)}
+.dl-shell .dl-note{color:#8A5A00}
+.dl-shell .dl-msg svg.dl-i,.dl-shell .dl-note svg.dl-i{width:15px;height:15px;margin-top:1px}
+
+.dl-shell .dl-alert{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;margin:0 0 clamp(10px,2vh,20px);border-radius:12px;background:var(--danger-soft);color:var(--danger);font-size:.875rem;font-weight:500;line-height:1.4}
+.dl-shell .dl-alert svg.dl-i{width:18px;height:18px}
+.dl-shell .dl-notice{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;margin:0 0 clamp(10px,2vh,20px);border-radius:12px;background:var(--ok-soft);color:var(--ok);font-size:.875rem;font-weight:500;line-height:1.4}
+.dl-shell .dl-notice svg.dl-i{width:18px;height:18px}
+
+.dl-shell .dl-row{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap;margin:2px 0 clamp(14px,3vh,26px)}
+.dl-shell .dl-check{display:inline-flex;align-items:center;gap:10px;font-size:.875rem;color:var(--ink);cursor:pointer;user-select:none}
+.dl-shell .dl-check input{appearance:none;-webkit-appearance:none;margin:0;width:20px;height:20px;display:grid;place-content:center;border:1.5px solid var(--line-strong);border-radius:6px;background:var(--field);cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s}
+.dl-shell .dl-check input::after{content:"";width:10px;height:6px;margin-top:-2px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) scale(0);transition:transform .15s}
+.dl-shell .dl-check input:hover{border-color:var(--accent)}
+.dl-shell .dl-check input:checked{background:var(--btn);border-color:var(--btn)}
+.dl-shell .dl-check input:checked::after{transform:rotate(-45deg) scale(1)}
+.dl-shell .dl-check input:focus-visible{outline:none;box-shadow:0 0 0 4px var(--ring)}
+.dl-shell .dl-link{padding:0;border:0;background:none;color:var(--accent);font-size:.875rem;font-weight:600;cursor:pointer;border-radius:4px;text-underline-offset:3px}
+.dl-shell .dl-link:hover{text-decoration:underline}
+.dl-shell .dl-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+.dl-shell .dl-btn{
+  position:relative;overflow:hidden;width:100%;height:52px;border:0;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  background:var(--btn);color:var(--btn-ink);font-size:1rem;font-weight:600;letter-spacing:.01em;cursor:pointer;
+  box-shadow:0 12px 24px -14px rgba(106,31,126,.9);transition:background .2s,transform .1s,box-shadow .2s
+}
+.dl-shell .dl-btn::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.22) 50%,transparent 70%);transform:translateX(-120%);transition:transform .75s}
+.dl-shell .dl-btn:hover{background:var(--btn-hover);box-shadow:0 14px 28px -14px rgba(106,31,126,1)}
+.dl-shell .dl-btn:hover::after{transform:translateX(120%)}
+.dl-shell .dl-btn:active{transform:translateY(1px)}
+.dl-shell .dl-btn:focus-visible{outline:none;box-shadow:0 0 0 4px var(--ring)}
+.dl-shell .dl-btn .dl-arrow{transition:transform .2s}
+.dl-shell .dl-btn:hover .dl-arrow{transform:translateX(4px)}
+.dl-shell .dl-spinner{display:none;width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:dl-spin .7s linear infinite}
+.dl-shell .dl-btn[data-state="loading"]{pointer-events:none;background:var(--btn-hover)}
+.dl-shell .dl-btn[data-state="loading"] .dl-spinner{display:block}
+.dl-shell .dl-btn[data-state="loading"] .dl-arrow{display:none}
+@keyframes dl-spin{to{transform:rotate(360deg)}}
+
+.dl-shell .dl-help{margin:clamp(14px,3vh,28px) 0 0;padding-top:clamp(12px,2.2vh,20px);border-top:1px solid var(--line);color:var(--muted);font-size:.8125rem;line-height:1.5}
+.dl-shell .dl-gap-8{height:8px}
+.dl-shell .dl-btn-ghost{
+  width:100%;height:48px;margin-top:12px;border:1.5px solid var(--line);border-radius:12px;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  background:var(--bg);color:var(--accent);font-size:.9375rem;font-weight:600;cursor:pointer;
+  transition:border-color .2s,background .2s
+}
+.dl-shell .dl-btn-ghost svg.dl-i{width:18px;height:18px;transition:transform .2s}
+.dl-shell .dl-btn-ghost:hover{border-color:var(--purple-300);background:var(--purple-50)}
+.dl-shell .dl-btn-ghost:hover svg.dl-i{transform:translateX(-3px)}
+.dl-shell .dl-btn-ghost:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px var(--ring)}
+
+.dl-shell .dl-done-ico{width:64px;height:64px;display:grid;place-items:center;margin-bottom:22px;border-radius:50%;background:var(--ok-soft);color:var(--ok);animation:dl-pop .5s cubic-bezier(.3,1.5,.5,1) both}
+.dl-shell .dl-done-ico svg.dl-i{width:30px;height:30px;stroke-width:2.4}
+.dl-shell .dl-tick{stroke-dasharray:30;stroke-dashoffset:30;animation:dl-draw .5s .25s ease forwards}
+@keyframes dl-draw{to{stroke-dashoffset:0}}
+@keyframes dl-pop{from{transform:scale(.6)}to{transform:scale(1)}}
+.dl-shell .dl-bar{height:4px;margin:4px 0 0;border-radius:4px;background:var(--accent-soft);overflow:hidden}
+.dl-shell .dl-bar i{display:block;height:100%;width:40%;border-radius:4px;background:var(--btn);animation:dl-slide 1.1s ease-in-out infinite}
+@keyframes dl-slide{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+.dl-shell .dl-note{margin:24px 0 0;padding:12px 14px;border-radius:12px;background:var(--purple-50);color:var(--ink);font-size:.8125rem;line-height:1.5}
+
+.dl-shell .dl-panel-foot{display:flex;justify-content:center;align-items:center;gap:8px 14px;flex-wrap:wrap;color:var(--muted);font-size:.75rem;text-align:center}
+
+/* Pantallas bajas: se compacta todo para que el login quepa sin scroll */
+@media (max-height:760px){
+  .dl-shell .dl-control input{height:46px}
+  .dl-shell .dl-btn{height:48px}
+  .dl-shell h1{font-size:1.75rem}
+}
+@media (max-height:640px){
+  .dl-shell .dl-help{display:none}
+  .dl-shell .dl-control input{height:44px}
+  .dl-shell .dl-btn{height:46px}
+  .dl-shell .dl-sub{font-size:.875rem}
+  .dl-shell h1{font-size:1.6rem}
+}
+@media (max-height:620px){
+  .dl-shell .dl-btn-ghost{height:42px;margin-top:8px}
+  .dl-shell .dl-gap-8{height:0}
+  .dl-shell .dl-control input{height:42px}
+  .dl-shell .dl-btn{height:44px}
+  .dl-shell .dl-logo{width:140px;margin-bottom:14px}
+  .dl-shell .dl-field{gap:4px}
+}
+@media (max-width:960px){
+  .dl-shell{grid-template-columns:1fr;grid-template-rows:clamp(84px,15vh,150px) minmax(0,1fr)}
+  .dl-shell .dl-brand{padding:16px 20px}
+  .dl-shell .dl-brand-copy p,.dl-shell .dl-brand-kicker{display:none}
+  .dl-shell .dl-brand-copy h2{font-size:clamp(1.15rem,2.6vh,1.5rem);margin:0;max-width:22rem}
+  .dl-shell .dl-panel{padding:clamp(10px,2vh,24px) 20px clamp(8px,1.5vh,16px)}
+  .dl-shell .dl-stage{align-items:center;padding:0}
+  .dl-shell .dl-logo{width:clamp(120px,18vh,164px);margin-bottom:clamp(12px,2.6vh,28px)}
+  .dl-shell .dl-panel-foot{font-size:.6875rem}
+}
+@media (max-width:960px) and (max-height:720px){
+  .dl-shell .dl-help{display:none}
+}
+@media (max-width:960px) and (max-height:620px){
+  .dl-shell .dl-sub{display:none}
+  .dl-shell h1{margin-bottom:12px}
+}
+@media (max-width:960px) and (max-height:600px){
+  .dl-shell .dl-brand{display:none}
+  .dl-shell{grid-template-rows:minmax(0,1fr)}
+}
+@media (max-width:359px){
+  .dl-shell .dl-row{flex-direction:column;align-items:flex-start;gap:8px}
+}
+/* Con errores visibles se oculta el texto de ayuda (y en pantallas muy bajas el subtítulo) para que nada se salga de la vista */
+.dl-shell .dl-form-wrap:has(.dl-alert:not([hidden]), [aria-invalid="true"]) .dl-help{display:none}
+@media (max-height:680px){
+  .dl-shell .dl-form-wrap:has(.dl-alert:not([hidden]), [aria-invalid="true"]) .dl-sub{display:none}
+  .dl-shell .dl-form-wrap:has(.dl-alert:not([hidden]), [aria-invalid="true"]) h1{margin-bottom:12px}
+}
+@media (prefers-reduced-motion: reduce){
+  .dl-shell *,.dl-shell *::before,.dl-shell *::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}

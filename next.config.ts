@@ -17,8 +17,16 @@ const csp = [
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["mssql", "tedious"],
-  outputFileTracingIncludes: { "/tickets/[id]/acta": ["./public/dmc-logo.png"] },
   poweredByHeader: false,
+  // Las pantallas anteriores ya no existen. El login todavía envía a /dashboard
+  // y /admin, así que esas direcciones llevan a las vistas nuevas.
+  async redirects() {
+    return [
+      { source: "/", destination: "/login", permanent: false },
+      { source: "/dashboard", destination: "/portal", permanent: false },
+      { source: "/admin", destination: "/mesa", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {
