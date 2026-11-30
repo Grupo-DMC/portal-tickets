@@ -154,7 +154,7 @@ Los tipos de dominio viven en `lib/types.ts`; los nombres de archivo, dominio y 
 
 1. **`DATA_SOURCE` no existe en el código de `sys_tecnicos`.** Aparece en `.env.development`/`.env.production` pero ningún
    archivo la lee, y `lib/env.ts` dice que "la aplicación ya no tiene modo de demostración". Es una variable huérfana.
-   En el portal sí se implementa (lo pidió la tarea): `DATA_SOURCE=mock|db`.
+   En el portal sí se implementa (lo pidió la tarea): `DATA_SOURCE=mock|db`. **Actualización: se retiró; el portal ya no tiene modo de demostración.**
 2. `lib/session.ts` documenta que lo usa `middleware.ts` en runtime Edge; en Next 16 el archivo es `proxy.ts` (Node). El
    uso de Web Crypto sigue siendo válido. Comentario desactualizado, no se replica.
 3. `lib/db/config.ts` menciona `mssql@11`, pero el `package.json` pide `^12.7.5` (y `@types/mssql ^9`). No se replica el número.
@@ -195,5 +195,6 @@ Los tipos de dominio viven en `lib/types.ts`; los nombres de archivo, dominio y 
 | `scripts/migrar`, `comparar-esquema`, `sql/migracion-*` | **No se replica** | El portal no migra la BD (solo lectura). |
 | `lib/contratos`, push, correo, PDF de acta, cron, video | **No se replica** | Dominio de técnicos. El PDF de tickets ya existe y se conserva. |
 | Áreas `/admin` y `/tecnico` | **No se replica** | El portal conserva su UI y rutas (`/(app)/...`). |
-| `DATA_SOURCE=mock\|db` | **Nuevo** | Puerto `Repositorio` (`lib/data/repositorio.ts`) con adaptadores `mock` y `db`, fachada asíncrona en `lib/repo.ts`. |
+| Acceso a datos | **Distinto** | `lib/db/ejecutor.ts` (único punto de acceso a SQL Server). Ya no existe `DATA_SOURCE` ni un modo de demostración. |
+|db` | **Nuevo** | Puerto `Repositorio` (`lib/data/repositorio.ts`) con adaptadores `mock` y `db`, fachada asíncrona en `lib/repo.ts`. |
 | `instrumentation.ts` | **Nuevo** | Valida todo el entorno al arrancar el servidor y falla listando cada variable que falta. |

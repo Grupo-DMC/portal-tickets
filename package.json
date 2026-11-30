@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "secreto": "node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\""
+    "secreto": "node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"",
+    "cuenta": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generar-cuenta.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -57,10 +57,7 @@ Conviene reducirlo a lectura más las columnas que "Mi cuenta" deba escribir.
 
 ## 5. Estado del código
 
-- El adaptador `db` sigue en **solo lectura** y todavía no consulta `tickets` (FASE 3).
-- El login aún no consulta `seguridad.usuario_cliente`: ver `propuestas/login-cuentas-cliente.diff`.
-- Las pantallas anteriores filtran por `PORTAL_CLIENTE_ID`, no por la cuenta: antes de habilitar
-  cuentas de cliente hay que bloquearlas para ellas.
+Ver la sección "Conexión real y portal de tienda" más abajo: el portal ya lee y escribe en `tickets`, y el login consulta `seguridad.usuario_cliente`.
 
 ## Portal del cliente: Tickets, Tiendas y Reportes (2026-11-30)
 
@@ -73,3 +70,45 @@ Lo que las pantallas toman de lo más cercano que existe en DMC_Core:
   pero la base sigue en `RESUELTO` hasta que alguien lo cierre. Falta un proceso
   programado que lo persista.
 - **Fecha "técnico en tienda"**: sale del primer `ticket_evento` de tipo `visita`.
+
+## Conexión real y portal de tienda (2026-11-30)
+
+El portal trabaja solo contra DMC_Core: no hay modo de demostración. Lo que falta o conviene saber:
+
+**Scripts de /sql sin ejecutar**
+- `010` (logo de la empresa): sin él, cada empresa ve su inicial en el menú. La app no sube logos: se cargan con el
+  ejemplo comentado del propio script.
+- `011` es solo un **ejemplo** de cuenta de tienda (cliente 1, sucursal 1): hay que regenerarlo con ids reales (`npm run cuenta`).
+- `009` (índices) sigue sin ejecutar; el portal funciona sin él.
+
+**Mesa de ayuda (`/mesa`)**: las pantallas Bandeja, Técnicos y Clientes **no están construidas** (muestran "se rediseña en un
+próximo paso"). No tienen datos de demostración, pero tampoco leen la base. Los datos para ellas ya existen: los reportes de la
+tienda quedan con `creado_por_cliente` de una cuenta `CLIENTE_TIENDA` (el portal del cliente ya los muestra como "ingresado
+por <encargado> desde el portal del local").
+
+**Notificaciones y buscador del portal del cliente**: la campanita muestra "Sin notificaciones" y el buscador de la barra no
+está conectado. Ninguno trae datos (no hay nada que filtrar por cliente); falta construirlos.
+
+**Soporte de la tienda**
+- El chat usa `tickets.soporte_mensaje` (sql/007). Si la tabla no existe, la pantalla muestra solo "Llamar", el horario y la lista de reportes.
+- Lo que escribe la tienda queda en la tabla; **nadie de DMC puede contestar todavía desde una pantalla** (falta la mesa de ayuda).
+- El botón "Llamar" usa `SOPORTE_TELEFONO` (si no está definida, no se muestra). El horario ("Lunes a sábado, 9:00 a 20:00") es el del
+  prototipo: confirmar el real. El prototipo decía "En línea · responde en unos 10 min": no se muestra porque la base no sabe si hay alguien conectado.
+
+**Adjuntos**
+- Los archivos se guardan en la carpeta `ADJUNTOS_DIR` del servidor (interfaz en `lib/adjuntos/almacen.ts`, lista para cambiarla por la nube).
+- Todavía **no hay pantalla para ver o descargar** un adjunto: la ficha muestra solo el nombre.
+- Subir hasta 6 × 50 MB por petición necesita un servidor propio (en Vercel el cuerpo de una función se limita a 4,5 MB).
+- Se lee el archivo completo en memoria al subirlo (hasta ~300 MB por petición): con mucha concurrencia habría que pasar a subida por partes.
+
+**Cuentas de tienda**
+- El login trata como inexistente a un `CLIENTE_TIENDA` sin tienda asignada (`lib/data/db/usuarios.ts`), así que el aviso "tu cuenta no tiene
+  tienda asignada" del portal solo se vería si se cambia esa regla. Propuesta (sin aplicar): `docs/propuestas/login-tienda-sin-sucursal.diff`.
+- Si la base cae con una sesión abierta, `getSesion` devuelve "sin sesión" y la persona vuelve al login (que le dice "No se pudo validar el acceso").
+  Para mostrar el mensaje del portal habría que dejar pasar `BaseNoDisponible` en `lib/auth.ts`: es cambio de login, queda a tu decisión.
+- El teléfono de contacto del formulario sale de `usuario_perfil.telefono` (sql/008); si la cuenta no lo tiene, la persona lo escribe.
+
+**Datos que la base no tiene**
+- Zona de la tienda: se usa `clientes.sucursal.region`. Duración de la visita: no se muestra.
+- Cierre automático a las 72 h: la pantalla muestra "Cerrado" pero la base sigue en `RESUELTO` hasta que un proceso lo persista.
+- La hora "ahora" sale de `SYSDATETIME()` de la base (las fechas se guardan en hora del servidor).

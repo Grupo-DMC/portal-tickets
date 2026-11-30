@@ -170,3 +170,6 @@ Captura*.png
 *.rej
 *.bak.*
 scratch/
+
+# Contraseñas temporales que genera scripts/generar-cuenta.mjs (nunca se versionan)
+scripts/.claves-generadas.txt

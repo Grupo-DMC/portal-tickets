@@ -1,6 +1,7 @@
 import "server-only";
 import { log } from "@/lib/log";
 import bcrypt from "bcryptjs";
+import { esHashBcrypt } from "./password-hash";
 
 // Verificación de contraseñas contra seguridad.usuario.password_hash.
 //
@@ -8,9 +9,7 @@ import bcrypt from "bcryptjs";
 // acepta bcrypt. El portal solo VERIFICA: no cambia ni crea contraseñas (la base
 // es de solo lectura).
 
-export function esHashBcrypt(hash: string): boolean {
-  return /^\$2[aby]\$/.test(hash);
-}
+export { esHashBcrypt, hashearPassword } from "./password-hash";
 
 /** true si la contraseña corresponde al hash almacenado. */
 export async function verificarPassword(password: string, hash: string): Promise<boolean> {
@@ -36,7 +35,3 @@ export async function gastarTiempoDeVerificacion(): Promise<void> {
   }
 }
 
-/** Hash bcrypt de una contraseña. Solo lo usa el adaptador `mock` para su cuenta de demostración. */
-export function hashearPasswordDemo(password: string): string {
-  return bcrypt.hashSync(password, 10);
-}
