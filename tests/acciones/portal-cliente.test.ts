@@ -28,6 +28,8 @@ vi.mock("@/lib/dmc/servidor/pdf", async (original) => {
 
 import { comentarAction, confirmarAction, reabrirAction } from "@/app/actions/portal-tickets";
 import { GET as exportarTickets } from "@/app/(dmc)/portal/tickets/exportar/route";
+import { GET as exportarTiendas } from "@/app/(dmc)/portal/tiendas/exportar/route";
+import { armarFicha } from "@/lib/dmc/tiendas";
 import { aplicar, leerFiltros } from "@/lib/dmc/lista";
 import { contexto } from "@/lib/dmc/portal";
 import { datosDe, datosPortal, ticketDe } from "@/lib/dmc/servidor/datos";
@@ -85,6 +87,17 @@ describe("aislamiento entre empresas", () => {
     await expect(comentarAction(folio, "hola, ¿novedades?")).resolves.toMatchObject({ ok: false, aviso: "No encontramos ese ticket." });
     await expect(confirmarAction(folio)).resolves.toMatchObject({ ok: false });
     await expect(reabrirAction(folio, "sigue fallando la antena")).resolves.toMatchObject({ ok: false });
+  });
+
+  it("tiendas: la ficha de una tienda ajena no existe y la exportación no la trae", async () => {
+    const propia = await datosDe(PUMA);
+    const id = propia.tiendas[0].id;
+    expect(armarFicha(propia, id, "Sofia Ayala")).not.toBeNull();
+    expect(armarFicha(await datosDe(OTRA), id, "Otra Empresa")).toBeNull();
+    cuenta = { clienteId: 2, nombre: "Otra Empresa" };
+    const csv = await leerTexto(await exportarTiendas());
+    expect(csv.trim().split("\r\n")).toHaveLength(1);
+    expect(csv).not.toContain(propia.tiendas[0].nombre);
   });
 
   it("una cuenta con tiendas asignadas solo ve esas tiendas", async () => {
