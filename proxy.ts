@@ -47,6 +47,6 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Todo salvo estáticos de Next, imágenes públicas y /api/salud (pública y sin datos).
-  matcher: ["/((?!_next/static|_next/image|api/salud|favicon.ico|dmc-logo.png|clientes/).*)"],
+  // Todo salvo estáticos de Next, imágenes públicas y /api/salud (pública y sin datos) y /api/local/reportes (sube hasta 300 MB: la ruta comprueba la sesión por su cuenta).
+  matcher: ["/((?!_next/static|_next/image|api/salud|api/local/reportes|favicon.ico|dmc-logo.png|clientes/).*)"],
 };

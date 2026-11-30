@@ -82,7 +82,7 @@ export class BaseFalsa implements Ejecutor {
     // un ticket que la misma transacción ya encontró con `escribir.bloquear` / `crear.sucursal`.
     const sinFiltro = [
       "ahora", "objeto.existe", "escribir.comentario", "escribir.evento", "escribir.confirmar", "escribir.reabrir",
-      "crear.folio", "crear.ticket", "crear.tipo", "crear.adjunto", "crear.evento",
+      "crear.folio", "crear.tipo", "crear.adjunto", "crear.evento",
     ];
     if (sinFiltro.includes(tag)) return;
     if (!/(\bcliente_id|\bc\.id)\s*=\s*@cliente\b/.test(texto) || p.cliente === undefined) {
@@ -198,6 +198,7 @@ export class BaseFalsa implements Ejecutor {
       }
       case "crear.folio": { m.contadorFolio += 1; return [{ folio: `TKT-${m.ahora.getUTCFullYear()}-${String(m.contadorFolio).padStart(4, "0")}` }]; }
       case "crear.ticket": {
+        if (!vis.has(Number(p.sucursal))) return [{ id: null }];
         const id = Math.max(0, ...m.tickets.map((t) => t.id)) + 1;
         const cuenta = m.cuentas.find((c) => c.id === Number(p.cuenta))!;
         const equipo = p.equipo == null ? null : m.equipos.find((e) => e.id === Number(p.equipo)) ?? null;
@@ -205,7 +206,7 @@ export class BaseFalsa implements Ejecutor {
           id, folio: String(p.folio), sucursal_id: Number(p.sucursal), serie: equipo?.serie ?? null, tipo: String(p.tipo), tipos: null, prioridad: String(p.prioridad),
           estado: "NUEVO", descripcion: String(p.descripcion), contacto_nombre: String(p.contacto), contacto_telefono: String(p.telefono), tecnico: null,
           creado_en: m.ahora, actualizado_en: m.ahora, asignado_en: null, resuelto_en: null, cerrado_en: null, visita_en: null, solucion: null,
-          anterior: p.anterior == null ? null : folioDe(Number(p.anterior)), autor: cuenta.nombre, perfil_autor: cuenta.perfil, cerrado_por: null,
+          anterior: p.anteriorId == null ? null : folioDe(Number(p.anteriorId)), autor: cuenta.nombre, perfil_autor: cuenta.perfil, cerrado_por: null,
           desde: String(p.desde), creado_por_cliente: cuenta.id,
         });
         return [{ id }];
@@ -278,7 +279,7 @@ export function crearMundo(): Mundo {
       { id: 2001, sucursal_id: 201, serie: "B-EQ-1", modelo: "SD-8088", ubicacion: "Pórtico B", activo: true },
     ],
     tickets: [
-      ticket(1, "TKT-2031-0001", 101, { serie: "A-EQ-1", estado: "RESUELTO", resuelto_en: hace(10), solucion: "Se recalibró la antena de A.", creado_por_cliente: 21, perfil_autor: "CLIENTE_TIENDA", autor: "Tienda A Centro" }),
+      ticket(1, "TKT-2031-0001", 101, { serie: "A-EQ-1", estado: "RESUELTO", creado_en: hace(50), resuelto_en: hace(10), solucion: "Se recalibró la antena de A.", creado_por_cliente: 21, perfil_autor: "CLIENTE_TIENDA", autor: "Tienda A Centro" }),
       ticket(2, "TKT-2031-0002", 101, { estado: "ASIGNADO" }),
       ticket(3, "TKT-2031-0003", 102, { estado: "NUEVO", tecnico: null, asignado_en: null }),
       ticket(4, "TKT-2031-0004", 201, { descripcion: "Secreto de B: no debe verlo A", autor: "Beatriz B", creado_por_cliente: 31 }),

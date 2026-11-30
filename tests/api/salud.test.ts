@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Ninguna prueba abre una conexión real: la consulta pasa por un doble del ejecutor.
+vi.setConfig({ testTimeout: 30_000 }); // la primera carga de la ruta compila módulos
 const leer = vi.fn();
 
 const BD = {

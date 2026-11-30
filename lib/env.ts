@@ -67,6 +67,15 @@ export function carpetaAdjuntos(): string {
   return envObligatoria("ADJUNTOS_DIR", "Es la carpeta (ruta absoluta) donde se guardan las fotos y videos de los reportes.");
 }
 
+/**
+ * Teléfono de la mesa de ayuda para el botón "Llamar" del portal de tienda (p. ej.
+ * +56223456789). Opcional: sin él, el botón no se muestra. Solo dígitos y un + inicial.
+ */
+export function telefonoSoporte(): string | null {
+  const v = env("SOPORTE_TELEFONO")?.replace(/[\s().-]/g, "");
+  return v && /^\+?\d{8,15}$/.test(v) ? v : null;
+}
+
 /** Largo mínimo del secreto de sesión. */
 export const SESSION_SECRET_MIN = 32;
 

@@ -157,7 +157,7 @@ export function serieSemanas(lista: Ticket[], ahora: number) {
 
 export type Movimiento =
   | { k: "sys"; fecha: number; txt: string; hecho: boolean }
-  | { k: "msg"; fecha: number; txt: string; autor: string; rol: Mensaje["rol"] };
+  | { k: "msg"; fecha: number; txt: string; autor: string; rol: Mensaje["rol"]; propio?: boolean };
 
 export function movimientos(t: Ticket, ahora: number, usuarioCliente: string): Movimiento[] {
   const ev: Movimiento[] = [];
@@ -171,7 +171,7 @@ export function movimientos(t: Ticket, ahora: number, usuarioCliente: string): M
   if (resueltoT(t, ahora)) sys(t.resuelto, "Marcado como resuelto", true);
   const c = cierreOf(t, ahora);
   sys(c, t.cerradoPor ? `Cerrado. ${t.cerradoPor} confirmó la solución` : t.cerrado != null ? "Cerrado por DMC" : `Cerrado automáticamente a las ${CIERRE_H} h`, true);
-  for (const m of t.coment) if (!m.interno) ev.push({ k: "msg", fecha: m.fecha, txt: m.txt, autor: m.autor, rol: m.rol });
+  for (const m of t.coment) if (!m.interno) ev.push({ k: "msg", fecha: m.fecha, txt: m.txt, autor: m.autor, rol: m.rol, propio: m.propio });
   return ev.map((e, i) => ({ e, i })).sort((a, b) => a.e.fecha - b.e.fecha || a.i - b.i).map((x) => x.e);
 }
 
