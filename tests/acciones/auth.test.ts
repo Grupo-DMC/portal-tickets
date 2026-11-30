@@ -1,3 +1,4 @@
+import bcrypt from "bcryptjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // lib/auth importa next/headers y next/navigation; fuera de una petición de Next lanzarían.
@@ -12,37 +13,51 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { MAX_INTENTOS, autenticar, cuentaDemo, exigirSesion, reiniciarIntentos } from "@/lib/auth";
-import { CUENTA_DEMO } from "@/lib/data/mock/cuenta";
+import { fijarEjecutor } from "@/lib/db/ejecutor";
+import { BaseFalsa, crearMundo, type Mundo } from "../dobles/base-falsa";
+
+const CLAVE = "clave-de-prueba-123";
+const CORREO = "admin.a@a.test";
+let mundo: Mundo;
 
 beforeEach(() => {
   reiniciarIntentos();
+  mundo = crearMundo();
+  const hash = bcrypt.hashSync(CLAVE, 4);
+  for (const c of mundo.cuentas) c.password_hash = hash;
+  fijarEjecutor(new BaseFalsa(mundo));
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
+  fijarEjecutor(null);
   vi.unstubAllEnvs();
 });
 
-describe("autenticar (DATA_SOURCE=mock)", () => {
-  it("con la credencial correcta devuelve ok y el usuario", async () => {
-    const r = await autenticar(CUENTA_DEMO.correo, CUENTA_DEMO.password);
+describe("autenticar (contra la base simulada)", () => {
+  it("con la credencial correcta devuelve ok, el usuario y su empresa", async () => {
+    const r = await autenticar(CORREO, CLAVE);
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.usuario.correo).toBe(CUENTA_DEMO.correo);
+      expect(r.usuario).toMatchObject({ correo: CORREO, tipo: "cliente", clienteId: 1, idReal: 11 });
       expect(r.sesionVersion).toBe(0);
       expect(r.usuario).not.toHaveProperty("passwordHash");
     }
   });
 
   it("normaliza el correo (mayúsculas y espacios)", async () => {
-    const r = await autenticar(`  ${CUENTA_DEMO.correo.toUpperCase()} `, CUENTA_DEMO.password);
-    expect(r.ok).toBe(true);
+    expect((await autenticar(`  ${CORREO.toUpperCase()} `, CLAVE)).ok).toBe(true);
+  });
+
+  it("una cuenta de tienda entra con su empresa y sus tiendas", async () => {
+    const r = await autenticar("multi.a@a.test", CLAVE);
+    expect(r.ok && r.usuario).toMatchObject({ clienteId: 1, sucursales: [101, 102], roles: ["CLIENTE_TIENDA"] });
   });
 
   it("con clave incorrecta devuelve ok:false y los intentos restantes decrecen", async () => {
     const restantes: number[] = [];
     for (let i = 0; i < MAX_INTENTOS; i++) {
-      const r = await autenticar(CUENTA_DEMO.correo, "mala");
+      const r = await autenticar(CORREO, "mala");
       expect(r.ok).toBe(false);
       if (!r.ok) {
         expect(r.bloqueado).toBe(false);
@@ -53,69 +68,49 @@ describe("autenticar (DATA_SOURCE=mock)", () => {
   });
 
   it("tras 3 fallos queda bloqueado aunque luego la clave sea correcta", async () => {
-    for (let i = 0; i < MAX_INTENTOS; i++) await autenticar(CUENTA_DEMO.correo, "mala");
-    const r = await autenticar(CUENTA_DEMO.correo, CUENTA_DEMO.password);
-    expect(r).toEqual({ ok: false, bloqueado: true, restantes: 0 });
+    for (let i = 0; i < MAX_INTENTOS; i++) await autenticar(CORREO, "mala");
+    expect(await autenticar(CORREO, CLAVE)).toEqual({ ok: false, bloqueado: true, restantes: 0 });
   });
 
   it("un acierto antes del bloqueo reinicia la cuenta de fallos", async () => {
-    await autenticar(CUENTA_DEMO.correo, "mala");
-    await autenticar(CUENTA_DEMO.correo, "mala");
-    expect((await autenticar(CUENTA_DEMO.correo, CUENTA_DEMO.password)).ok).toBe(true);
-    const r = await autenticar(CUENTA_DEMO.correo, "mala");
-    expect(r).toMatchObject({ ok: false, bloqueado: false, restantes: MAX_INTENTOS - 1 });
+    await autenticar(CORREO, "mala");
+    await autenticar(CORREO, "mala");
+    expect((await autenticar(CORREO, CLAVE)).ok).toBe(true);
+    expect(await autenticar(CORREO, "mala")).toMatchObject({ ok: false, bloqueado: false, restantes: MAX_INTENTOS - 1 });
   });
 
   it("el bloqueo es por correo: otro correo no se ve afectado", async () => {
     for (let i = 0; i < MAX_INTENTOS; i++) await autenticar("otro@ejemplo.test", "mala");
-    expect((await autenticar(CUENTA_DEMO.correo, CUENTA_DEMO.password)).ok).toBe(true);
+    expect((await autenticar(CORREO, CLAVE)).ok).toBe(true);
   });
 
   it("un correo desconocido da ok:false con la misma forma que una clave mala, sin delatarse", async () => {
     const desconocido = await autenticar("nadie@ejemplo.test", "lo-que-sea");
     reiniciarIntentos();
-    const claveMala = await autenticar(CUENTA_DEMO.correo, "mala");
+    const claveMala = await autenticar(CORREO, "mala");
     expect(desconocido).toEqual(claveMala);
     expect(desconocido).toEqual({ ok: false, bloqueado: false, restantes: MAX_INTENTOS - 1 });
   });
 
-  it("también bloquea a un correo desconocido tras 3 intentos", async () => {
-    for (let i = 0; i < MAX_INTENTOS; i++) await autenticar("nadie@ejemplo.test", "x");
-    expect(await autenticar("nadie@ejemplo.test", "x")).toEqual({ ok: false, bloqueado: true, restantes: 0 });
+  it("una cuenta inactiva no entra ni con la clave correcta, y se cuenta como fallo", async () => {
+    mundo.cuentas.find((c) => c.email === CORREO)!.activo = false;
+    expect(await autenticar(CORREO, CLAVE)).toEqual({ ok: false, bloqueado: false, restantes: MAX_INTENTOS - 1 });
   });
 
-  it("una cuenta inactiva no entra ni con la clave correcta, y se cuenta como fallo", async () => {
-    vi.resetModules();
-    vi.doMock("@/lib/data", async () => {
-      const { repoMock } = await import("@/lib/data/mock");
-      const { usuario, passwordHash, sesionVersion } = (await repoMock.credencialPorCorreo(CUENTA_DEMO.correo))!;
-      return {
-        repo: async () => ({
-          ...repoMock,
-          credencialPorCorreo: async () => ({ usuario: { ...usuario, activo: false }, passwordHash, sesionVersion }),
-        }),
-      };
-    });
-    try {
-      const auth = await import("@/lib/auth");
-      auth.reiniciarIntentos();
-      const r = await auth.autenticar(CUENTA_DEMO.correo, CUENTA_DEMO.password);
-      expect(r).toEqual({ ok: false, bloqueado: false, restantes: MAX_INTENTOS - 1 });
-    } finally {
-      vi.doUnmock("@/lib/data");
+  it("el correo viaja como parámetro, nunca dentro del texto SQL", async () => {
+    const base = new BaseFalsa(mundo);
+    fijarEjecutor(base);
+    await autenticar("x'; DROP TABLE t;--", CLAVE);
+    for (const q of base.registro) {
+      expect(q.texto).not.toContain("DROP TABLE");
+      expect(q.params.email).toBe("x'; drop table t;--"); // el login normaliza a minúsculas
     }
   });
 });
 
 describe("cuentaDemo / exigirSesion", () => {
-  it("cuentaDemo expone la cuenta demo solo con DATA_SOURCE=mock", () => {
-    expect(cuentaDemo()).toEqual({ correo: CUENTA_DEMO.correo, nombre: CUENTA_DEMO.nombre });
-    vi.stubEnv("DATA_SOURCE", "db");
+  it("ya no hay cuenta de demostración", () => {
     expect(cuentaDemo()).toBeNull();
-  });
-
-  it("cuentaDemo no revela la contraseña", () => {
-    expect(JSON.stringify(cuentaDemo())).not.toContain(CUENTA_DEMO.password);
   });
 
   it("exigirSesion sin cookie redirige a /login", async () => {

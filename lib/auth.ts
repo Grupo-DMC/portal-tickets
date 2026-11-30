@@ -2,9 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { repo } from "@/lib/data";
-import { CUENTA_DEMO } from "@/lib/data/mock/cuenta";
-import { fuenteDatos } from "@/lib/env";
+import { cuentas } from "@/lib/data/cuentas";
 import { log } from "@/lib/log";
 import { gastarTiempoDeVerificacion, verificarPassword } from "@/lib/password";
 import { permisosDeRoles, tiene } from "@/lib/permisos";
@@ -30,7 +28,7 @@ export async function ipDeLaPeticion(): Promise<string | null> {
 }
 
 // ── Freno de intentos ───────────────────────────────────────────────────────
-// En memoria, por instancia. sys_tecnicos lo guarda en seguridad.intento_login,
+// En memoria, por instancia. sys_tecnicos lo guarda en seguridad.intento_login;
 // pero el portal no escribe en la base (solo lectura), así que acá es
 // best-effort: en serverless cada instancia lleva su cuenta. No sustituye al
 // freno de la base cuando se habilite la escritura.
@@ -84,7 +82,7 @@ export async function autenticar(correo: string, password: string): Promise<Resu
     return { ok: false, bloqueado: true, restantes: 0 };
   }
 
-  const credencial = await (await repo()).credencialPorCorreo(normalizado);
+  const credencial = await cuentas.credencialPorCorreo(normalizado);
   let valido = false;
   if (!credencial) {
     await gastarTiempoDeVerificacion();
@@ -127,7 +125,7 @@ export const getSesion = cache(async function getSesion(): Promise<Sesion | null
   const token = await verificarToken((await cookies()).get(COOKIE_SESION)?.value);
   if (!token) return null;
   try {
-    const registro = await (await repo()).usuarioPorId(token.uid);
+    const registro = await cuentas.usuarioPorId(token.uid);
     if (!registro || !registro.usuario.activo || registro.sesionVersion !== token.sv) return null;
     return { usuario: registro.usuario, permisos: permisosDeRoles(registro.usuario.roles), recordar: token.rec };
   } catch (err) {
@@ -186,7 +184,10 @@ export function inicioDe(usuario: Pick<Usuario, "tipo" | "roles">): string {
   return usuario.roles.includes("CLIENTE_TIENDA") ? "/local" : "/portal";
 }
 
-/** La cuenta de demostración, o null si los datos no son de demostración. */
+/**
+ * Ya no hay cuenta de demostración: el portal solo trabaja con DMC_Core. Se deja
+ * la función (devuelve null) para no tocar la pantalla de ingreso.
+ */
 export function cuentaDemo(): { correo: string; nombre: string; clave: string } | null {
-  return fuenteDatos() === "mock" ? { correo: CUENTA_DEMO.correo, nombre: CUENTA_DEMO.nombre, clave: CUENTA_DEMO.password } : null;
+  return null;
 }

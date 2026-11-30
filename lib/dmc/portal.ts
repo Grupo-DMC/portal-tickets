@@ -40,6 +40,8 @@ export type Alcance = {
   clienteId: number;
   /** null = todas las tiendas del cliente (CLIENTE_ADMIN). */
   sucursales: number[] | null;
+  /** Portal de tienda: la ÚNICA tienda elegida (siempre una de `sucursales`). */
+  sucursalId?: number;
   /** seguridad.usuario_cliente.id */
   cuentaId: number;
   nombre: string;

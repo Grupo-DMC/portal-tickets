@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ESTADOS, PRIOS, iniciales, type ClaseSla, type Estado, type Prioridad } from "@/lib/dmc/catalogos";
+import { MENSAJE_BASE_NO_RESPONDE } from "@/lib/db/errores";
 
 // Piezas de presentación. Solo HTML y las clases del prototipo; sin estado.
 
@@ -45,6 +46,19 @@ export function SeccionPendiente({ titulo, volverA, volverTexto = "Volver al pan
       <p>Esta sección se rediseña en un próximo paso.</p>
       <p>
         <Link href={volverA} className="lnk">{volverTexto}</Link>
+      </p>
+    </div>
+  );
+}
+
+/** La base no responde: mensaje claro, sin datos técnicos (el detalle va al log del servidor). */
+export function SinConexion() {
+  return (
+    <div className="empty-v">
+      <h2>No pudimos conectar con el sistema</h2>
+      <p>{MENSAJE_BASE_NO_RESPONDE}</p>
+      <p>
+        <a className="btn-pri" href="">Reintentar</a>
       </p>
     </div>
   );

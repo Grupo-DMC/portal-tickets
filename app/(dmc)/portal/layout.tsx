@@ -1,4 +1,6 @@
 import { ShellCliente } from "@/components/dmc/shell-cliente";
+import { SinConexion } from "@/components/dmc/ui";
+import { esBaseNoDisponible } from "@/lib/db/errores";
 import { contexto } from "@/lib/dmc/portal";
 import { datosPortal } from "@/lib/dmc/servidor/datos";
 import { abierto, esPrueba } from "@/lib/dmc/tickets";
@@ -6,7 +8,15 @@ import { abierto, esPrueba } from "@/lib/dmc/tickets";
 export default async function LayoutPortal({ children }: { children: React.ReactNode }) {
   // Solo cuentas de cliente; el encargado de tienda va a /local y el personal DMC a /mesa.
   // Cada página lo vuelve a exigir: el layout no corre en cada navegación.
-  const { sesion, datos } = await datosPortal();
+  let leido: Awaited<ReturnType<typeof datosPortal>>;
+  try {
+    leido = await datosPortal();
+  } catch (err) {
+    // La base no responde: mensaje claro (el detalle ya quedó en el log del servidor).
+    if (esBaseNoDisponible(err)) return <SinConexion />;
+    throw err;
+  }
+  const { sesion, datos } = leido;
   const { usuario } = sesion;
   const c = contexto(datos);
   return (

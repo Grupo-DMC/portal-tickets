@@ -1,140 +1,94 @@
-import { NextRequest } from "next/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Pool simulado: ningún test de esta ruta abre una conexión real.
-const consulta = vi.fn();
-vi.mock("@/lib/db/pool", () => ({
-  getPool: vi.fn(async () => ({ request: () => ({ query: consulta }) })),
-}));
+// Ninguna prueba abre una conexión real: la consulta pasa por un doble del ejecutor.
+const leer = vi.fn();
 
-import { GET } from "@/app/api/salud/route";
-import { getPool } from "@/lib/db/pool";
-
-const TOKEN = "token-de-prueba-123";
 const BD = {
-  DATA_SOURCE: "db",
   DB_SERVER: "srv-ficticio.test",
   DB_NAME: "base_ficticia",
   DB_USER: "usuario_ficticio_xyz",
   DB_PASSWORD: "clave-ficticia-xyz",
-  PORTAL_CLIENTE_ID: "7",
+  ADJUNTOS_DIR: "/tmp/adjuntos-de-prueba",
 };
 
-function peticion(autorizacion?: string) {
-  return new NextRequest("http://localhost:3000/api/salud", autorizacion ? { headers: { authorization: autorizacion } } : {});
+// La ruta recuerda el último resultado unos segundos: cada prueba carga una copia nueva.
+async function cargarRuta() {
+  vi.resetModules();
+  const { fijarEjecutor } = await import("@/lib/db/ejecutor");
+  fijarEjecutor({ leer, transaccion: vi.fn() });
+  return (await import("@/app/api/salud/route")).GET;
 }
 
 beforeEach(() => {
-  consulta.mockReset();
-  vi.mocked(getPool).mockClear();
+  leer.mockReset();
+  vi.unstubAllEnvs();
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
 
-describe("GET /api/salud: autorización", () => {
-  it("sin HEALTHCHECK_TOKEN la ruta no existe (404)", async () => {
-    const r = await GET(peticion(`Bearer ${TOKEN}`));
-    expect(r.status).toBe(404);
-    expect(await r.text()).toBe("");
-  });
-
-  it("con token configurado pero sin cabecera responde 401", async () => {
-    vi.stubEnv("HEALTHCHECK_TOKEN", TOKEN);
-    expect((await GET(peticion())).status).toBe(401);
-  });
-
-  it("con un token incorrecto responde 401", async () => {
-    vi.stubEnv("HEALTHCHECK_TOKEN", TOKEN);
-    expect((await GET(peticion("Bearer incorrecto"))).status).toBe(401);
-    expect((await GET(peticion(`Bearer ${TOKEN}x`))).status).toBe(401);
-  });
-
-  it("rechaza un esquema distinto de Bearer aunque el valor coincida", async () => {
-    vi.stubEnv("HEALTHCHECK_TOKEN", TOKEN);
-    expect((await GET(peticion(`Basic ${TOKEN}`))).status).toBe(401);
-    expect((await GET(peticion(TOKEN))).status).toBe(401);
-  });
-});
-
-describe("GET /api/salud: modo mock", () => {
-  it("con token correcto y DATA_SOURCE=mock responde 200 {fuente: mock} sin consultar la base", async () => {
-    vi.stubEnv("HEALTHCHECK_TOKEN", TOKEN);
-    const r = await GET(peticion(`Bearer ${TOKEN}`));
+describe("GET /api/salud", () => {
+  it("con la base respondiendo: 200 y solo { ok: true }", async () => {
+    for (const [k, v] of Object.entries(BD)) vi.stubEnv(k, v);
+    leer.mockResolvedValue([{ conexion: 1 }]);
+    const GET = await cargarRuta();
+    const r = await GET();
     expect(r.status).toBe(200);
-    const cuerpo = await r.json();
-    expect(cuerpo).toMatchObject({ ok: true, fuente: "mock", entorno: "desarrollo" });
-    expect(getPool).not.toHaveBeenCalled();
-  });
-});
-
-describe("GET /api/salud: modo db", () => {
-  it("con entorno incompleto responde 503 y nombra las variables que faltan, nunca valores", async () => {
-    vi.stubEnv("HEALTHCHECK_TOKEN", TOKEN);
-    vi.stubEnv("DATA_SOURCE", "db");
-    vi.stubEnv("DB_USER", "usuario_secreto_abc");
-    vi.stubEnv("SESSION_SECRET", "corto-secreto");
-    const r = await GET(peticion(`Bearer ${TOKEN}`));
-    expect(r.status).toBe(503);
-    const cuerpo = await r.json();
-    expect(cuerpo.ok).toBe(false);
-    const problemas = (cuerpo.problemas as string[]).join("\n");
-    for (const v of ["DB_SERVER", "DB_NAME", "DB_PASSWORD", "PORTAL_CLIENTE_ID", "SESSION_SECRET"]) expect(problemas).toContain(v);
-    expect(problemas).not.toContain("DB_USER");
-
-    const crudo = JSON.stringify(cuerpo);
-    expect(crudo).not.toContain("usuario_secreto_abc");
-    expect(crudo).not.toContain("corto-secreto");
-    expect(crudo).not.toContain(TOKEN);
-    expect(getPool).not.toHaveBeenCalled();
+    expect(await r.json()).toEqual({ ok: true });
+    expect(r.headers.get("Cache-Control")).toBe("no-store");
+    expect(leer).toHaveBeenCalledTimes(1);
+    expect(String(leer.mock.calls[0][0])).toMatch(/^SELECT 1/);
   });
 
-  it("con db completo y el pool simulado responde 200, ok:true y modo solo-lectura", async () => {
-    vi.stubEnv("HEALTHCHECK_TOKEN", TOKEN);
+  it("no pide ningún token: es pública y no tiene variable de token", async () => {
     for (const [k, v] of Object.entries(BD)) vi.stubEnv(k, v);
-    consulta.mockResolvedValue({ recordset: [{ conexion: 1 }] });
-
-    const r = await GET(peticion(`Bearer ${TOKEN}`));
-    expect(r.status).toBe(200);
-    const cuerpo = await r.json();
-    expect(cuerpo).toMatchObject({ ok: true, fuente: "db", modo: "solo-lectura", sesionFirmada: true });
-    expect(cuerpo.esquemas).toEqual(["clientes", "seguridad", "tecnico", "tickets"]);
-    expect(cuerpo.pendientes).toContain("tickets");
-    expect(consulta).toHaveBeenCalledWith("SELECT 1 AS conexion");
+    leer.mockResolvedValue([{ conexion: 1 }]);
+    const GET = await cargarRuta();
+    expect((await GET()).status).toBe(200);
   });
 
-  it("no expone usuario, contraseña, secreto de sesión ni el token en el JSON", async () => {
-    vi.stubEnv("HEALTHCHECK_TOKEN", TOKEN);
+  it("si la base no responde: 503 y solo { ok: false }, sin filtrar el error del driver", async () => {
     for (const [k, v] of Object.entries(BD)) vi.stubEnv(k, v);
-    consulta.mockResolvedValue({ recordset: [{ conexion: 1 }] });
-
-    const crudo = JSON.stringify(await (await GET(peticion(`Bearer ${TOKEN}`))).json());
-    expect(crudo).not.toContain(BD.DB_USER);
-    expect(crudo).not.toContain(BD.DB_PASSWORD);
-    expect(crudo).not.toContain(process.env.SESSION_SECRET!);
-    expect(crudo).not.toContain(TOKEN);
-  });
-
-  it("si la consulta no devuelve 1, ok es false", async () => {
-    vi.stubEnv("HEALTHCHECK_TOKEN", TOKEN);
-    for (const [k, v] of Object.entries(BD)) vi.stubEnv(k, v);
-    consulta.mockResolvedValue({ recordset: [{ conexion: 0 }] });
-    const cuerpo = await (await GET(peticion(`Bearer ${TOKEN}`))).json();
-    expect(cuerpo.ok).toBe(false);
-  });
-
-  it("si el pool falla responde 503 con un mensaje genérico, sin filtrar el error del driver", async () => {
-    vi.stubEnv("HEALTHCHECK_TOKEN", TOKEN);
-    for (const [k, v] of Object.entries(BD)) vi.stubEnv(k, v);
-    consulta.mockRejectedValue(new Error("Login failed for user 'usuario_ficticio_xyz' password clave-ficticia-xyz"));
-
-    const r = await GET(peticion(`Bearer ${TOKEN}`));
+    leer.mockRejectedValue(new Error(`Login failed for user '${BD.DB_USER}' password ${BD.DB_PASSWORD} en ${BD.DB_SERVER}`));
+    const GET = await cargarRuta();
+    const r = await GET();
     expect(r.status).toBe(503);
     const crudo = JSON.stringify(await r.json());
-    expect(crudo).toContain("No se pudo consultar SQL Server");
-    expect(crudo).not.toContain(BD.DB_USER);
-    expect(crudo).not.toContain(BD.DB_PASSWORD);
+    expect(crudo).toBe('{"ok":false}');
+  });
+
+  it("con el entorno incompleto: 503 sin consultar nada y sin nombrar variables ni valores", async () => {
+    vi.stubEnv("DB_USER", BD.DB_USER);
+    const GET = await cargarRuta();
+    const r = await GET();
+    expect(r.status).toBe(503);
+    expect(await r.json()).toEqual({ ok: false });
+    expect(leer).not.toHaveBeenCalled();
+  });
+
+  it("si la consulta no devuelve 1, no está bien", async () => {
+    for (const [k, v] of Object.entries(BD)) vi.stubEnv(k, v);
+    leer.mockResolvedValue([{ conexion: 0 }]);
+    const GET = await cargarRuta();
+    expect((await GET()).status).toBe(503);
+  });
+
+  it("no expone nombre de servidor, base, usuario, versión ni secretos en ningún caso", async () => {
+    for (const [k, v] of Object.entries(BD)) vi.stubEnv(k, v);
+    vi.stubEnv("SESSION_SECRET", "z".repeat(40));
+    leer.mockResolvedValue([{ conexion: 1, version: "Microsoft SQL Server 2022", servidor: BD.DB_SERVER }]);
+    const GET = await cargarRuta();
+    const r = await GET();
+    const crudo = JSON.stringify(await r.json()) + JSON.stringify([...r.headers]);
+    for (const secreto of [...Object.values(BD), "z".repeat(40), "Microsoft SQL Server"]) expect(crudo).not.toContain(secreto);
+  });
+
+  it("recuerda el resultado unos segundos: un monitor insistente no carga la base", async () => {
+    for (const [k, v] of Object.entries(BD)) vi.stubEnv(k, v);
+    leer.mockResolvedValue([{ conexion: 1 }]);
+    const GET = await cargarRuta();
+    await GET();
+    await GET();
+    await GET();
+    expect(leer).toHaveBeenCalledTimes(1);
   });
 });

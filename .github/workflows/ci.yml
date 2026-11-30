@@ -43,6 +43,5 @@ jobs:
         run: npm run build
         env:
           # Valores falsos: el build no abre ninguna conexión. Ningún secreto real.
-          DATA_SOURCE: mock
           SESSION_SECRET: "0000000000000000000000000000000000000000000000000000000000000000"
           NEXT_TELEMETRY_DISABLED: "1"

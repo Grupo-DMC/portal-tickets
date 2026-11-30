@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { ESTADOS, PRIOS, SLA_H, iniciales, type TipoFalla } from "@/lib/dmc/catalogos";
-import type { DatosPanel } from "@/lib/dmc/demo";
 import { H, MES, MES_L, dmy, durFmt, hm, normalizar, pct, plural, stamp } from "@/lib/dmc/formato";
 import {
   abierto, desde12m, edadH, esPrueba, estadoOf, inicioMes, inicioMesAnterior, resueltoT, serieMeses, serieSemanas, tipoOf,
-  type Ticket,
+  type Ticket, type Tienda,
 } from "@/lib/dmc/tickets";
 import { Menu, Pestanas } from "../controles";
 import { Icono } from "../iconos";
@@ -33,6 +32,15 @@ function delta(actual: number | null, previo: number | null, buenoSiSube: boolea
   if (!p) return { txt: `Igual que ${lbl}`, cls: "neu" };
   return { txt: `${flecha(p)} ${Math.abs(p)}%`, antes: `vs. ${lbl}`, cls: p > 0 === buenoSiSube ? "up" : "down" };
 }
+
+/** Lo que el servidor entrega al Panel (ver app/(dmc)/portal/page.tsx). */
+export type DatosPanel = {
+  ahora: number;
+  usuario: string;
+  tiendas: Tienda[];
+  tiendaPrueba: Tienda;
+  tickets: Ticket[];
+};
 
 export function Panel({ datos }: { datos: DatosPanel }) {
   const { ahora, tiendas, tickets, usuario } = datos;
@@ -320,7 +328,7 @@ export function Panel({ datos }: { datos: DatosPanel }) {
         tienda={elTicket ? tiendaOf(elTicket.tienda) : null}
         ahora={ahora}
         usuario={usuario}
-        solucion={elTicket ? datos.soluciones[elTicket.tipo] : ""}
+        solucion={elTicket?.solucion ?? ""}
         prueba={elTicket ? prueba(elTicket) : false}
         abierto={!!resumen?.abierto}
         onCerrar={() => setResumen((r) => r && { ...r, abierto: false })}

@@ -33,21 +33,16 @@ const codificador = new TextEncoder();
 let clavePromesa: Promise<CryptoKey> | null = null;
 
 /**
- * Solo en desarrollo con datos de demostración se admite un secreto de relleno,
- * para que `npm run dev` arranque sin configurar nada. Con DATA_SOURCE=db o en
- * producción el secreto es obligatorio.
+ * Secreto de firma de la sesión (mínimo 32 caracteres). Es obligatorio siempre:
+ * el portal no tiene modo de demostración, así que no existe un secreto de
+ * relleno (solo en las pruebas automáticas, que fijan el suyo).
  */
-const SECRETO_DE_DESARROLLO = "dev-only-secret-change-me-dev-only-secret";
-
 export function secreto(): string {
   const valor = process.env.SESSION_SECRET?.trim();
   if (valor && valor.length >= 32) return valor;
-  const produccion = process.env.NODE_ENV === "production";
-  const usaBd = process.env.DATA_SOURCE?.trim().toLowerCase() === "db";
-  if (!produccion && !usaBd) return SECRETO_DE_DESARROLLO;
   throw new Error(
     "SESSION_SECRET ausente o demasiado corto (mínimo 32 caracteres). " +
-      'Genera uno con: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"'
+      "Genera uno con: npm run secreto"
   );
 }
 

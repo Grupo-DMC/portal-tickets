@@ -35,36 +35,14 @@ export function envNumero(nombre: string, porDefecto: number): number {
   return n;
 }
 
-// ── Fuente de datos ─────────────────────────────────────────────────────────
-
-/**
- * De dónde salen los datos del portal:
- *   mock  datos de demostración en memoria (lib/data/mock). No toca ninguna base.
- *   db    SQL Server, en SOLO LECTURA (lib/data/db). Toda escritura se rechaza.
- */
-export type FuenteDatos = "mock" | "db";
-
-/**
- * Sin DATA_SOURCE, en desarrollo y tests se usa `mock`. En producción la
- * variable es obligatoria: un despliegue que sirve datos de demostración sin que
- * nadie lo haya decidido es peor que uno que no arranca.
- */
-export function fuenteDatos(): FuenteDatos {
-  const valor = env("DATA_SOURCE")?.toLowerCase();
-  if (valor === undefined) {
-    if (enProduccion) {
-      throw new Error("Falta la variable de entorno DATA_SOURCE. Define DATA_SOURCE=db (datos reales) o DATA_SOURCE=mock (demostración).");
-    }
-    return "mock";
-  }
-  if (valor === "mock" || valor === "db") return valor;
-  throw new Error(`DATA_SOURCE debe ser "mock" o "db"; llegó "${valor}".`);
-}
+// ── Base de datos ───────────────────────────────────────────────────────────
 
 /** true cuando hay datos suficientes para abrir el pool de SQL Server. */
 export function hayConexionSql(): boolean {
   return Boolean(env("DB_SERVER") && env("DB_NAME") && env("DB_USER") && env("DB_PASSWORD"));
 }
+
+const VARIABLES_BD_OBLIGATORIAS = ["DB_SERVER", "DB_NAME", "DB_USER", "DB_PASSWORD"] as const;
 
 /**
  * Falla con un mensaje que nombra la variable que falta. Se comprueba antes de
@@ -80,18 +58,13 @@ export function exigirConexionSql(): void {
   );
 }
 
-const VARIABLES_BD_OBLIGATORIAS = ["DB_SERVER", "DB_NAME", "DB_USER", "DB_PASSWORD"] as const;
-
 /**
- * id de clientes.cliente que atiende este portal (p. ej. el de PUMA). Todas las
- * consultas de tiendas y visitas se filtran por él. PENDIENTE DE CONFIRMAR: ver
- * docs/DATOS_PENDIENTES.md.
+ * Carpeta donde se guardan los adjuntos (fotos y videos de los reportes). Ruta
+ * absoluta, fuera del repositorio. Para pasar a un servicio en la nube se cambia
+ * la implementación de lib/adjuntos/almacen.ts, no las pantallas.
  */
-export function clientePortalId(): number {
-  const valor = envObligatoria("PORTAL_CLIENTE_ID", "Es el id (clientes.cliente.id) del cliente que atiende este portal.");
-  const n = Number(valor);
-  if (!Number.isSafeInteger(n) || n <= 0) throw new Error(`PORTAL_CLIENTE_ID debe ser un entero positivo; llegó "${valor}".`);
-  return n;
+export function carpetaAdjuntos(): string {
+  return envObligatoria("ADJUNTOS_DIR", "Es la carpeta (ruta absoluta) donde se guardan las fotos y videos de los reportes.");
 }
 
 /** Largo mínimo del secreto de sesión. */
@@ -104,36 +77,27 @@ export const SESSION_SECRET_MIN = 32;
  */
 export function problemasDeEntorno(): string[] {
   const problemas: string[] = [];
-  let fuente: FuenteDatos | null = null;
-  try {
-    fuente = fuenteDatos();
-  } catch (err) {
-    problemas.push(err instanceof Error ? err.message : String(err));
-  }
 
   const secreto = env("SESSION_SECRET");
-  const exigeSecreto = enProduccion || fuente === "db";
-  if (exigeSecreto && (!secreto || secreto.length < SESSION_SECRET_MIN)) {
+  if (!secreto || secreto.length < SESSION_SECRET_MIN) {
     problemas.push(
       `SESSION_SECRET ausente o con menos de ${SESSION_SECRET_MIN} caracteres. Genera uno con: npm run secreto`
     );
   }
 
-  if (fuente === "db") {
-    for (const v of VARIABLES_BD_OBLIGATORIAS) {
-      if (!env(v)) problemas.push(`Falta ${v} (obligatoria con DATA_SOURCE=db).`);
+  for (const v of VARIABLES_BD_OBLIGATORIAS) {
+    if (!env(v)) problemas.push(`Falta ${v}.`);
+  }
+  if (!env("ADJUNTOS_DIR")) problemas.push("Falta ADJUNTOS_DIR (carpeta de las fotos y videos de los reportes).");
+  for (const v of ["DB_PORT", "DB_POOL_MAX", "DB_POOL_IDLE_MS", "DB_CONNECT_TIMEOUT_MS", "DB_REQUEST_TIMEOUT_MS"]) {
+    try {
+      envNumero(v, 1);
+    } catch (err) {
+      problemas.push(err instanceof Error ? err.message : String(err));
     }
-    if (!env("PORTAL_CLIENTE_ID")) problemas.push("Falta PORTAL_CLIENTE_ID (obligatoria con DATA_SOURCE=db).");
-    for (const v of ["DB_PORT", "DB_POOL_MAX", "DB_POOL_IDLE_MS", "DB_CONNECT_TIMEOUT_MS", "DB_REQUEST_TIMEOUT_MS"]) {
-      try {
-        envNumero(v, 1);
-      } catch (err) {
-        problemas.push(err instanceof Error ? err.message : String(err));
-      }
-    }
-    if (enProduccion && !envBooleana("DB_ENCRYPT", true)) {
-      problemas.push("DB_ENCRYPT=false en producción: la contraseña y los datos viajarían en claro.");
-    }
+  }
+  if (enProduccion && !envBooleana("DB_ENCRYPT", true)) {
+    problemas.push("DB_ENCRYPT=false en producción: la contraseña y los datos viajarían en claro.");
   }
   return problemas;
 }

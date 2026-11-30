@@ -1,109 +1,99 @@
 import "server-only";
 import { T } from "@/lib/db/esquema";
-import { getPool } from "@/lib/db/pool";
+import { ejecutor, type ContextoTransaccion } from "@/lib/db/ejecutor";
 import { num, sql } from "@/lib/data/sql";
 import type { Alcance } from "../portal";
+import { filtroTiendas, params } from "./db";
 
-// Las ÚNICAS escrituras del portal del cliente sobre DMC_Core. Cada acción va en
-// una transacción y registra su ticket_evento, como piden los comentarios
-// "API:" del prototipo:
+// Las escrituras del portal del cliente y del portal de tienda sobre sus tickets.
+// Cada acción va en UNA transacción y registra su ticket_evento, como piden los
+// comentarios "API:" del prototipo:
 //
-//   comentar   POST /api/cliente/tickets/{id}/comentarios  → ticket_comentario + evento 'nota'
-//   confirmar  POST /api/cliente/tickets/{id}/cierre       → estado CERRADO     + evento 'cierre'
-//   reabrir    POST /api/cliente/tickets/{id}/reapertura   → estado NUEVO/ASIGNADO, sin solución,
-//                                                            comentario con el motivo + evento 'est'
+//   comentar   POST …/tickets/{id}/comentarios → ticket_comentario + evento 'nota'
+//   confirmar  POST …/tickets/{id}/cierre      → estado CERRADO     + evento 'cierre'
+//   reabrir    POST …/tickets/{id}/reapertura  → estado NUEVO/ASIGNADO, sin solución,
+//                                                comentario con el motivo + evento 'est'
 //
 // Permisos que usan (sql/002): INSERT en ticket_comentario y ticket_evento,
-// UPDATE en ticket. El resto de lib/data sigue siendo solo lectura.
+// UPDATE en ticket.
+//
 // El ticket se vuelve a buscar DENTRO de la transacción con el cliente de la
-// sesión: un folio de otra empresa no se toca nunca.
+// SESIÓN (y la tienda elegida, en el portal de tienda): un folio de otra empresa
+// o de otra tienda no se toca nunca.
 
 export class TicketNoEncontrado extends Error {}
 export class EstadoNoPermite extends Error {}
 
+/** Desde dónde se actúa: cambia el texto del evento, no los permisos. */
+export type Desde = "portal" | "tienda";
+
 type Fila = { id: string | number; estado: string };
 
-async function enTransaccion<T>(fn: (req: () => sql.Request) => Promise<T>): Promise<T> {
-  const pool = await getPool();
-  const tx = new sql.Transaction(pool);
-  await tx.begin();
-  try {
-    const r = await fn(() => new sql.Request(tx));
-    await tx.commit();
-    return r;
-  } catch (err) {
-    try { await tx.rollback(); } catch { /* ya revertida */ }
-    throw err;
-  }
-}
-
-async function bloquear(req: () => sql.Request, a: Alcance, folio: string): Promise<{ id: number; estado: string }> {
-  const r = await req()
-    .input("folio", sql.VarChar(16), folio)
-    .input("cliente", sql.BigInt, a.clienteId)
-    .input("cuenta", sql.BigInt, a.cuentaId)
-    .query<Fila>(
-      `SELECT t.id, t.estado_codigo AS estado
-         FROM ${T.ticket} t WITH (UPDLOCK, ROWLOCK)
-         JOIN ${T.sucursal} s ON s.id = t.sucursal_id
-        WHERE t.folio = @folio AND t.activo = 1 AND s.cliente_id = @cliente
-          ${a.sucursales === null ? "" : `AND s.id IN (SELECT us.sucursal_id FROM ${T.usuario_sucursal} us WHERE us.usuario_cliente_id = @cuenta)`}`,
-    );
-  const f = r.recordset[0];
+async function bloquear(tx: ContextoTransaccion, a: Alcance, folio: string): Promise<{ id: number; estado: string }> {
+  const filas = await tx.consultar<Fila>(
+    `/* q:escribir.bloquear */ SELECT t.id, t.estado_codigo AS estado
+       FROM ${T.ticket} t WITH (UPDLOCK, ROWLOCK)
+       JOIN ${T.sucursal} s ON s.id = t.sucursal_id
+      WHERE t.folio = @folio AND t.activo = 1 AND s.cliente_id = @cliente ${filtroTiendas(a)}`,
+    [["folio", sql.VarChar(16), folio], ...params(a)],
+  );
+  const f = filas[0];
   if (!f) throw new TicketNoEncontrado(folio);
   return { id: num(f.id), estado: f.estado };
 }
 
-async function comentario(req: () => sql.Request, ticket: number, a: Alcance, texto: string) {
-  await req()
-    .input("ticket", sql.BigInt, ticket)
-    .input("cuenta", sql.BigInt, a.cuentaId)
-    .input("autor", sql.NVarChar(160), a.nombre)
-    .input("texto", sql.NVarChar(2000), texto)
-    .query(`INSERT INTO ${T.ticket_comentario} (ticket_id, origen, autor_cliente_id, autor_nombre, texto, interno)
-            VALUES (@ticket, 'CLIENTE', @cuenta, @autor, @texto, 0)`);
+async function comentario(tx: ContextoTransaccion, ticket: number, a: Alcance, texto: string) {
+  await tx.consultar(
+    `/* q:escribir.comentario */ INSERT INTO ${T.ticket_comentario} (ticket_id, origen, autor_cliente_id, autor_nombre, texto, interno)
+     VALUES (@ticket, 'CLIENTE', @cuenta, @autor, @texto, 0)`,
+    [["ticket", sql.BigInt, ticket], ["cuenta", sql.BigInt, a.cuentaId], ["autor", sql.NVarChar(160), a.nombre], ["texto", sql.NVarChar(2000), texto]],
+  );
 }
 
-async function evento(req: () => sql.Request, ticket: number, a: Alcance, tipo: "nota" | "est" | "cierre", titulo: string) {
-  await req()
-    .input("ticket", sql.BigInt, ticket)
-    .input("tipo", sql.VarChar(8), tipo)
-    .input("titulo", sql.NVarChar(200), titulo.slice(0, 200))
-    .input("autor", sql.NVarChar(160), a.nombre)
-    .input("cuenta", sql.BigInt, a.cuentaId)
-    .query(`INSERT INTO ${T.ticket_evento} (ticket_id, tipo, titulo, autor, usuario_cliente_id)
-            VALUES (@ticket, @tipo, @titulo, @autor, @cuenta)`);
+export async function evento(tx: ContextoTransaccion, ticket: number, a: Alcance, tipo: "crea" | "nota" | "est" | "cierre", titulo: string) {
+  await tx.consultar(
+    `/* q:escribir.evento */ INSERT INTO ${T.ticket_evento} (ticket_id, tipo, titulo, autor, usuario_cliente_id)
+     VALUES (@ticket, @tipo, @titulo, @autor, @cuenta)`,
+    [
+      ["ticket", sql.BigInt, ticket], ["tipo", sql.VarChar(8), tipo], ["titulo", sql.NVarChar(200), titulo.slice(0, 200)],
+      ["autor", sql.NVarChar(160), a.nombre], ["cuenta", sql.BigInt, a.cuentaId],
+    ],
+  );
 }
 
 export async function comentarEnBd(a: Alcance, folio: string, texto: string): Promise<void> {
-  await enTransaccion(async (req) => {
-    const t = await bloquear(req, a, folio);
+  await ejecutor().transaccion(async (tx) => {
+    const t = await bloquear(tx, a, folio);
     if (t.estado === "CERRADO") throw new EstadoNoPermite("cerrado");
-    await comentario(req, t.id, a, texto);
-    await evento(req, t.id, a, "nota", `Comentario de ${a.nombre}`);
+    await comentario(tx, t.id, a, texto);
+    await evento(tx, t.id, a, "nota", `Comentario de ${a.nombre}`);
   });
 }
 
 export async function confirmarEnBd(a: Alcance, folio: string): Promise<void> {
-  await enTransaccion(async (req) => {
-    const t = await bloquear(req, a, folio);
+  await ejecutor().transaccion(async (tx) => {
+    const t = await bloquear(tx, a, folio);
     if (t.estado !== "RESUELTO") throw new EstadoNoPermite(t.estado);
-    await req().input("id", sql.BigInt, t.id)
-      .query(`UPDATE ${T.ticket} SET estado_codigo = 'CERRADO' WHERE id = @id AND estado_codigo = 'RESUELTO'`);
-    await evento(req, t.id, a, "cierre", `Cerrado. ${a.nombre} confirmó la solución`);
+    await tx.consultar(
+      `/* q:escribir.confirmar */ UPDATE ${T.ticket} SET estado_codigo = 'CERRADO' WHERE id = @id AND estado_codigo = 'RESUELTO'`,
+      [["id", sql.BigInt, t.id]],
+    );
+    await evento(tx, t.id, a, "cierre", `Cerrado. ${a.nombre} confirmó la solución`);
   });
 }
 
-export async function reabrirEnBd(a: Alcance, folio: string, motivo: string): Promise<void> {
-  await enTransaccion(async (req) => {
-    const t = await bloquear(req, a, folio);
+export async function reabrirEnBd(a: Alcance, folio: string, motivo: string, desde: Desde = "portal"): Promise<void> {
+  await ejecutor().transaccion(async (tx) => {
+    const t = await bloquear(tx, a, folio);
     if (t.estado !== "RESUELTO") throw new EstadoNoPermite(t.estado);
     // tg_ticket limpia resuelto_en y cerrado_en al salir de RESUELTO.
-    await req().input("id", sql.BigInt, t.id).query(
-      `UPDATE ${T.ticket}
+    await tx.consultar(
+      `/* q:escribir.reabrir */ UPDATE ${T.ticket}
           SET estado_codigo = CASE WHEN tecnico_id IS NULL THEN 'NUEVO' ELSE 'ASIGNADO' END, solucion = NULL
-        WHERE id = @id AND estado_codigo = 'RESUELTO'`);
-    await comentario(req, t.id, a, motivo);
-    await evento(req, t.id, a, "est", `Reabierto por ${a.nombre}`);
+        WHERE id = @id AND estado_codigo = 'RESUELTO'`,
+      [["id", sql.BigInt, t.id]],
+    );
+    await comentario(tx, t.id, a, motivo);
+    await evento(tx, t.id, a, "est", `Reabierto por ${a.nombre}${desde === "tienda" ? " desde la tienda" : ""}`);
   });
 }

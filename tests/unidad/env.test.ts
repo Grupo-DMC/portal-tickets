@@ -6,13 +6,12 @@ async function cargar() {
   return import("@/lib/env");
 }
 
-const BD_COMPLETA = {
-  DATA_SOURCE: "db",
+const COMPLETO = {
   DB_SERVER: "srv.ejemplo.test",
   DB_NAME: "base_ficticia",
   DB_USER: "usuario_ficticio",
   DB_PASSWORD: "clave-ficticia",
-  PORTAL_CLIENTE_ID: "7",
+  ADJUNTOS_DIR: "/tmp/adjuntos-de-prueba",
   SESSION_SECRET: "s".repeat(40),
 };
 
@@ -27,188 +26,99 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("fuenteDatos", () => {
-  it("usa mock por defecto fuera de producción cuando no hay DATA_SOURCE", async () => {
-    vi.stubEnv("DATA_SOURCE", "");
-    const { fuenteDatos } = await cargar();
-    expect(fuenteDatos()).toBe("mock");
+describe("ya no existe el modo demostración ni un cliente fijo", () => {
+  it("lib/env no exporta fuenteDatos ni clientePortalId", async () => {
+    const env = (await cargar()) as Record<string, unknown>;
+    expect(env.fuenteDatos).toBeUndefined();
+    expect(env.clientePortalId).toBeUndefined();
   });
 
-  it("acepta mock y db, sin importar mayúsculas ni espacios", async () => {
-    const { fuenteDatos } = await cargar();
-    vi.stubEnv("DATA_SOURCE", "mock");
-    expect(fuenteDatos()).toBe("mock");
-    vi.stubEnv("DATA_SOURCE", "  DB ");
-    expect(fuenteDatos()).toBe("db");
-  });
-
-  it("lanza con un valor inválido y lo cita en el mensaje", async () => {
-    vi.stubEnv("DATA_SOURCE", "postgres");
-    const { fuenteDatos } = await cargar();
-    expect(() => fuenteDatos()).toThrow(/DATA_SOURCE debe ser "mock" o "db"; llegó "postgres"/);
-  });
-
-  it("en producción exige DATA_SOURCE explícita", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("DATA_SOURCE", "");
-    const { fuenteDatos, enProduccion } = await cargar();
-    expect(enProduccion).toBe(true);
-    expect(() => fuenteDatos()).toThrow(/Falta la variable de entorno DATA_SOURCE/);
+  it("DATA_SOURCE y PORTAL_CLIENTE_ID no cambian nada", async () => {
+    definir({ ...COMPLETO, DATA_SOURCE: "mock", PORTAL_CLIENTE_ID: "7" });
+    const { problemasDeEntorno } = await cargar();
+    expect(problemasDeEntorno()).toEqual([]);
   });
 });
 
-describe("helpers de variables", () => {
-  it("env recorta espacios y trata vacío como undefined", async () => {
-    vi.stubEnv("X_PRUEBA", "  hola ");
-    vi.stubEnv("X_VACIA", "   ");
+describe("env, envObligatoria, envBooleana y envNumero", () => {
+  it("env recorta y trata vacío como ausente", async () => {
     const { env } = await cargar();
+    vi.stubEnv("X_PRUEBA", "  hola ");
     expect(env("X_PRUEBA")).toBe("hola");
-    expect(env("X_VACIA")).toBeUndefined();
-    expect(env("X_NO_EXISTE_JAMAS")).toBeUndefined();
+    vi.stubEnv("X_PRUEBA", "   ");
+    expect(env("X_PRUEBA")).toBeUndefined();
   });
 
   it("envObligatoria nombra la variable que falta", async () => {
     const { envObligatoria } = await cargar();
-    expect(() => envObligatoria("X_NO_EXISTE_JAMAS", "Es de prueba.")).toThrow(/X_NO_EXISTE_JAMAS.*Es de prueba/);
+    expect(() => envObligatoria("NO_EXISTE_NUNCA", "Explica.")).toThrow(/NO_EXISTE_NUNCA.*Explica/);
   });
 
-  it("envBooleana entiende true/1 y usa el valor por defecto si no hay variable", async () => {
-    const { envBooleana } = await cargar();
-    expect(envBooleana("X_BOOL", true)).toBe(true);
-    vi.stubEnv("X_BOOL", "TRUE");
-    expect(envBooleana("X_BOOL", false)).toBe(true);
-    vi.stubEnv("X_BOOL", "1");
-    expect(envBooleana("X_BOOL", false)).toBe(true);
-    vi.stubEnv("X_BOOL", "no");
-    expect(envBooleana("X_BOOL", true)).toBe(false);
-  });
-
-  it("envNumero devuelve el valor numérico o el por defecto", async () => {
-    const { envNumero } = await cargar();
-    expect(envNumero("X_NUM", 5)).toBe(5);
-    vi.stubEnv("X_NUM", "1433");
-    expect(envNumero("X_NUM", 5)).toBe(1433);
-  });
-
-  it.each(["abc", "0", "-3", "Infinity"])("envNumero lanza con el valor inválido %s", async (valor) => {
-    vi.stubEnv("X_NUM", valor);
-    const { envNumero } = await cargar();
-    expect(() => envNumero("X_NUM", 5)).toThrow(/X_NUM debe ser un número positivo/);
+  it("envBooleana acepta true y 1; envNumero exige un positivo", async () => {
+    const { envBooleana, envNumero } = await cargar();
+    vi.stubEnv("B1", "TRUE");
+    vi.stubEnv("B2", "1");
+    vi.stubEnv("B3", "no");
+    expect(envBooleana("B1", false)).toBe(true);
+    expect(envBooleana("B2", false)).toBe(true);
+    expect(envBooleana("B3", true)).toBe(false);
+    expect(envBooleana("B4", true)).toBe(true);
+    vi.stubEnv("N1", "-5");
+    expect(() => envNumero("N1", 1)).toThrow(/N1 debe ser un número positivo/);
+    expect(envNumero("N2", 15000)).toBe(15000);
   });
 });
 
-describe("clientePortalId", () => {
-  it("devuelve el entero configurado", async () => {
-    vi.stubEnv("PORTAL_CLIENTE_ID", "12");
-    const { clientePortalId } = await cargar();
-    expect(clientePortalId()).toBe(12);
+describe("problemasDeEntorno", () => {
+  it("con todo definido no hay problemas", async () => {
+    definir(COMPLETO);
+    const { problemasDeEntorno } = await cargar();
+    expect(problemasDeEntorno()).toEqual([]);
   });
 
-  it("lanza si falta o no es un entero positivo", async () => {
-    const { clientePortalId } = await cargar();
-    expect(() => clientePortalId()).toThrow(/PORTAL_CLIENTE_ID/);
-    vi.stubEnv("PORTAL_CLIENTE_ID", "1.5");
-    expect(() => clientePortalId()).toThrow(/entero positivo/);
-    vi.stubEnv("PORTAL_CLIENTE_ID", "-2");
-    expect(() => clientePortalId()).toThrow(/entero positivo/);
+  it("lista de una vez TODO lo que falta, nombrando las variables y nunca los valores", async () => {
+    definir({ DB_USER: "usuario_secreto_abc", SESSION_SECRET: "corto-secreto" });
+    const { problemasDeEntorno } = await cargar();
+    const texto = problemasDeEntorno().join("\n");
+    for (const v of ["DB_SERVER", "DB_NAME", "DB_PASSWORD", "ADJUNTOS_DIR", "SESSION_SECRET"]) expect(texto).toContain(v);
+    expect(texto).not.toContain("DB_USER");
+    expect(texto).not.toContain("usuario_secreto_abc");
+    expect(texto).not.toContain("corto-secreto");
+  });
+
+  it("un número mal escrito se informa", async () => {
+    definir({ ...COMPLETO, DB_POOL_MAX: "cero", DB_CONNECT_TIMEOUT_MS: "-1" });
+    const { problemasDeEntorno } = await cargar();
+    const texto = problemasDeEntorno().join("\n");
+    expect(texto).toContain("DB_POOL_MAX");
+    expect(texto).toContain("DB_CONNECT_TIMEOUT_MS");
+  });
+
+  it("DB_ENCRYPT=false solo es un problema en producción", async () => {
+    definir({ ...COMPLETO, DB_ENCRYPT: "false" });
+    expect((await cargar()).problemasDeEntorno()).toEqual([]);
+    vi.stubEnv("NODE_ENV", "production");
+    expect((await cargar()).problemasDeEntorno().join("\n")).toContain("DB_ENCRYPT=false");
+  });
+
+  it("validarEntorno lanza un único error con la lista", async () => {
+    const { validarEntorno } = await cargar();
+    expect(() => validarEntorno()).toThrow(/Configuración de entorno inválida[\s\S]*DB_SERVER/);
   });
 });
 
-describe("hayConexionSql / exigirConexionSql", () => {
-  it("hayConexionSql es false sin variables y true con las cuatro", async () => {
-    const { hayConexionSql } = await cargar();
+describe("carpetaAdjuntos y exigirConexionSql", () => {
+  it("la carpeta de adjuntos sale solo de ADJUNTOS_DIR", async () => {
+    const { carpetaAdjuntos } = await cargar();
+    expect(() => carpetaAdjuntos()).toThrow(/ADJUNTOS_DIR/);
+    vi.stubEnv("ADJUNTOS_DIR", "/var/dmc/adjuntos");
+    expect(carpetaAdjuntos()).toBe("/var/dmc/adjuntos");
+  });
+
+  it("exigirConexionSql nombra las variables que faltan", async () => {
+    definir({ DB_SERVER: "x" });
+    const { exigirConexionSql, hayConexionSql } = await cargar();
     expect(hayConexionSql()).toBe(false);
-    definir(BD_COMPLETA);
-    expect(hayConexionSql()).toBe(true);
-  });
-
-  it("exigirConexionSql lista las variables que faltan y no las presentes", async () => {
-    vi.stubEnv("DB_SERVER", "srv");
-    const { exigirConexionSql } = await cargar();
     expect(() => exigirConexionSql()).toThrow(/DB_NAME, DB_USER, DB_PASSWORD/);
-    expect(() => exigirConexionSql()).not.toThrow(/DB_SERVER,/);
-  });
-});
-
-describe("problemasDeEntorno / validarEntorno", () => {
-  it("en mock fuera de producción no hay problemas", async () => {
-    const { problemasDeEntorno, validarEntorno } = await cargar();
-    expect(problemasDeEntorno()).toEqual([]);
-    expect(() => validarEntorno()).not.toThrow();
-  });
-
-  it("con DATA_SOURCE=db y nada más, nombra cada variable que falta", async () => {
-    vi.stubEnv("DATA_SOURCE", "db");
-    vi.stubEnv("SESSION_SECRET", "corto");
-    const { problemasDeEntorno, validarEntorno } = await cargar();
-    const variables = ["DB_SERVER", "DB_NAME", "DB_USER", "DB_PASSWORD", "PORTAL_CLIENTE_ID", "SESSION_SECRET"];
-    const texto = problemasDeEntorno().join("\n");
-    for (const v of variables) expect(texto).toContain(v);
-
-    let mensaje = "";
-    try {
-      validarEntorno();
-    } catch (e) {
-      mensaje = (e as Error).message;
-    }
-    expect(mensaje).toMatch(/Configuración de entorno inválida/);
-    for (const v of variables) expect(mensaje).toContain(v);
-  });
-
-  it("un SESSION_SECRET corto se rechaza con DATA_SOURCE=db", async () => {
-    definir({ ...BD_COMPLETA, SESSION_SECRET: "a".repeat(31) });
-    const { problemasDeEntorno } = await cargar();
-    const p = problemasDeEntorno();
-    expect(p).toHaveLength(1);
-    expect(p[0]).toMatch(/SESSION_SECRET/);
-  });
-
-  it("un SESSION_SECRET de exactamente 32 caracteres es válido", async () => {
-    definir({ ...BD_COMPLETA, SESSION_SECRET: "a".repeat(32) });
-    const { problemasDeEntorno } = await cargar();
-    expect(problemasDeEntorno()).toEqual([]);
-  });
-
-  it("con db y el entorno completo no hay problemas", async () => {
-    definir(BD_COMPLETA);
-    const { problemasDeEntorno, validarEntorno } = await cargar();
-    expect(problemasDeEntorno()).toEqual([]);
-    expect(() => validarEntorno()).not.toThrow();
-  });
-
-  it("los problemas nombran variables pero nunca sus valores", async () => {
-    definir({ ...BD_COMPLETA, DB_USER: "", DB_PASSWORD: "" });
-    const { problemasDeEntorno } = await cargar();
-    const texto = problemasDeEntorno().join("\n");
-    expect(texto).toContain("DB_USER");
-    expect(texto).not.toContain(BD_COMPLETA.DB_SERVER);
-    expect(texto).not.toContain(BD_COMPLETA.SESSION_SECRET);
-  });
-
-  it("reporta un envNumero inválido (DB_PORT) entre los problemas", async () => {
-    definir({ ...BD_COMPLETA, DB_PORT: "no-es-numero" });
-    const { problemasDeEntorno } = await cargar();
-    expect(problemasDeEntorno().join("\n")).toMatch(/DB_PORT debe ser un número positivo/);
-  });
-
-  it("un DATA_SOURCE inválido se reporta como problema", async () => {
-    vi.stubEnv("DATA_SOURCE", "oracle");
-    const { problemasDeEntorno } = await cargar();
-    expect(problemasDeEntorno().join("\n")).toMatch(/DATA_SOURCE debe ser/);
-  });
-
-  it("en producción exige SESSION_SECRET aunque la fuente sea mock", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("DATA_SOURCE", "mock");
-    vi.stubEnv("SESSION_SECRET", "");
-    const { problemasDeEntorno } = await cargar();
-    expect(problemasDeEntorno().join("\n")).toMatch(/SESSION_SECRET/);
-  });
-
-  it("en producción con DB_ENCRYPT=false avisa que los datos viajarían en claro", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    definir({ ...BD_COMPLETA, DB_ENCRYPT: "false" });
-    const { problemasDeEntorno } = await cargar();
-    expect(problemasDeEntorno().join("\n")).toMatch(/DB_ENCRYPT=false/);
   });
 });

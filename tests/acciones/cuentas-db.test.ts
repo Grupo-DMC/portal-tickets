@@ -6,11 +6,8 @@ vi.mock("@/lib/data/sql", async (importOriginal) => {
   return { ...real, consultaCon: vi.fn(), consulta: vi.fn() };
 });
 
-import { SoloLecturaError } from "@/lib/data/repositorio";
-import { repoDb } from "@/lib/data/db";
 import { leerCredencialPorCorreo, leerUsuarioPorId, leerUsuariosPortal } from "@/lib/data/db/usuarios";
 import { consulta, consultaCon } from "@/lib/data/sql";
-import type { NuevoTicket } from "@/lib/types";
 
 const consultaConMock = vi.mocked(consultaCon);
 const consultaMock = vi.mocked(consulta);
@@ -33,69 +30,6 @@ beforeEach(() => {
   consultaConMock.mockResolvedValue([]);
   consultaMock.mockReset();
   vi.spyOn(console, "warn").mockImplementation(() => {});
-});
-
-describe("repoDb: solo lectura", () => {
-  it("se identifica como fuente db", () => {
-    expect(repoDb.fuente).toBe("db");
-  });
-
-  it("las cuatro escrituras lanzan SoloLecturaError", async () => {
-    const datos = {} as NuevoTicket;
-    await expect(repoDb.agregarComentario("TKT-2026-0001", "a", "b", [])).rejects.toBeInstanceOf(SoloLecturaError);
-    await expect(repoDb.cambiarEstado("TKT-2026-0001", "Cerrado", "a")).rejects.toBeInstanceOf(SoloLecturaError);
-    await expect(repoDb.valorarTicket("TKT-2026-0001", 5)).rejects.toBeInstanceOf(SoloLecturaError);
-    await expect(repoDb.crearTicket(datos, "a")).rejects.toBeInstanceOf(SoloLecturaError);
-  });
-
-  it("el error de escritura explica que el portal está en solo lectura", async () => {
-    await expect(repoDb.crearTicket({} as NuevoTicket, "a")).rejects.toThrow(/solo lectura.*crear un ticket/);
-  });
-
-  it("las escrituras no llegan a consultar la base", async () => {
-    await repoDb.crearTicket({} as NuevoTicket, "a").catch(() => {});
-    await repoDb.valorarTicket("x", 1).catch(() => {});
-    expect(consultaConMock).not.toHaveBeenCalled();
-    expect(consultaMock).not.toHaveBeenCalled();
-  });
-});
-
-describe("repoDb: dominios sin tabla", () => {
-  it("tickets() y cotizaciones() devuelven [] sin tocar la base", async () => {
-    expect(await repoDb.tickets()).toEqual([]);
-    expect(await repoDb.cotizaciones()).toEqual([]);
-    expect(consultaConMock).not.toHaveBeenCalled();
-    expect(consultaMock).not.toHaveBeenCalled();
-  });
-
-  it("el resto de dominios pendientes también salen vacíos sin consultar", async () => {
-    expect(await repoDb.despachos()).toEqual([]);
-    expect(await repoDb.credencialesLocales()).toEqual([]);
-    expect(await repoDb.trabajosPlanificados()).toEqual([]);
-    expect(await repoDb.usuariosCuenta()).toEqual([]);
-    expect(await repoDb.notificaciones()).toEqual([]);
-    const e = await repoDb.estadisticas();
-    expect(e.meses).toEqual([]);
-    expect(e.ranking).toEqual([]);
-    expect(consultaConMock).not.toHaveBeenCalled();
-  });
-
-  it("avisa una sola vez por dominio pendiente", async () => {
-    const warn = vi.mocked(console.warn);
-    warn.mockClear();
-    await repoDb.despachos();
-    await repoDb.despachos();
-    const avisos = warn.mock.calls.filter((c) => String(c[0]).includes("despachos"));
-    expect(avisos.length).toBeLessThanOrEqual(1);
-  });
-});
-
-describe("repoDb: lecturas con filas simuladas", () => {
-  it("tecnicos() mapea los nombres devueltos por la consulta simulada", async () => {
-    consultaConMock.mockResolvedValueOnce([{ nombre: "Camila Fuentes" }, { nombre: "Iván Reyes" }]);
-    expect(await repoDb.tecnicos()).toEqual(["Camila Fuentes", "Iván Reyes"]);
-    expect(consultaConMock).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe("leerCredencialPorCorreo", () => {

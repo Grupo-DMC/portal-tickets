@@ -154,29 +154,20 @@ describe("secreto()", () => {
     expect(secreto()).toBe("x".repeat(32));
   });
 
-  it("permite el secreto de desarrollo en mock fuera de producción", async () => {
+  it("sin SESSION_SECRET lanza: ya no hay secreto de relleno", async () => {
     vi.stubEnv("SESSION_SECRET", "");
-    vi.stubEnv("DATA_SOURCE", "mock");
-    const { secreto } = await cargar();
-    expect(secreto()).toMatch(/^dev-only-secret/);
-  });
-
-  it("un SESSION_SECRET demasiado corto cae al de desarrollo en mock", async () => {
-    vi.stubEnv("SESSION_SECRET", "corto");
-    const { secreto } = await cargar();
-    expect(secreto()).toMatch(/^dev-only-secret/);
-  });
-
-  it("lanza con DATA_SOURCE=db sin SESSION_SECRET", async () => {
-    vi.stubEnv("SESSION_SECRET", "");
-    vi.stubEnv("DATA_SOURCE", "db");
     const { secreto } = await cargar();
     expect(() => secreto()).toThrow(/SESSION_SECRET ausente o demasiado corto/);
   });
 
-  it("lanza en producción sin SESSION_SECRET aunque la fuente sea mock", async () => {
+  it("un SESSION_SECRET demasiado corto también lanza", async () => {
+    vi.stubEnv("SESSION_SECRET", "corto");
+    const { secreto } = await cargar();
+    expect(() => secreto()).toThrow(/SESSION_SECRET ausente o demasiado corto/);
+  });
+
+  it("lanza en producción sin SESSION_SECRET", async () => {
     vi.stubEnv("SESSION_SECRET", "");
-    vi.stubEnv("DATA_SOURCE", "mock");
     vi.stubEnv("NODE_ENV", "production");
     const { secreto } = await cargar();
     expect(() => secreto()).toThrow(/SESSION_SECRET/);

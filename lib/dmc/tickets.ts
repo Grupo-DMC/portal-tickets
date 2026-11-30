@@ -14,6 +14,8 @@ export type Mensaje = {
   txt: string;
   /** Nota interna de DMC: NUNCA sale hacia el cliente (la fuente la descarta). */
   interno?: boolean;
+  /** Lo escribió la cuenta de la sesión ("Tú" en la conversación). */
+  propio?: boolean;
 };
 /** Evento del recorrido que guarda la base (ticket_evento) o una acción en la demo. */
 export type Evento = { fecha: number; txt: string; hecho?: boolean };
@@ -52,6 +54,8 @@ export type Ticket = {
   actualizado?: number;
   /** Quién ingresó la solicitud desde el portal del cliente. */
   autor?: string;
+  /** "¿Desde cuándo pasa?" del formulario de la tienda: hoy, ayer, semana o antes. */
+  desde?: string | null;
   eventos?: Evento[];
 };
 

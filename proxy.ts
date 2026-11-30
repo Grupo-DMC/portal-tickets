@@ -47,6 +47,6 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Todo salvo estáticos de Next, imágenes públicas y /api/salud (que tiene su propio token).
+  // Todo salvo estáticos de Next, imágenes públicas y /api/salud (pública y sin datos).
   matcher: ["/((?!_next/static|_next/image|api/salud|favicon.ico|dmc-logo.png|clientes/).*)"],
 };
