@@ -41,9 +41,8 @@ export type NuevoTicket = {
 
 /**
  * Roles que reconoce el portal. ADMIN y COORDINADOR existen en la BD
- * (seguridad.usuario_rol). Los de CLIENTE_* son PROVISIONALES: hoy no existe un
- * rol de cliente en la base (ver docs/DATOS_PENDIENTES.md) y solo los usa el
- * adaptador mock.
+ * (seguridad.usuario_rol). Los de CLIENTE_* son los perfiles de este portal para
+ * las cuentas de cliente (seguridad.usuario_cliente).
  */
 export type RolPortal = "ADMIN" | "COORDINADOR" | "CLIENTE_ADMIN" | "CLIENTE_TIENDA" | "CLIENTE_OPERACIONES";
 
@@ -69,7 +68,7 @@ export type Usuario = {
   /** clientes.cliente.id de la cuenta. null para el personal DMC. */
   clienteId: number | null;
   /**
-   * clientes.sucursal.id asignadas en tickets.usuario_perfil → usuario_sucursal.
+   * clientes.sucursal.id que ve la cuenta según su alcance en sys_clientes (portal.cuenta).
    * Vacío = todas las del cliente (CLIENTE_ADMIN) o ninguna (personal DMC).
    * Para el encargado de tienda (CLIENTE_TIENDA) es su tienda.
    */

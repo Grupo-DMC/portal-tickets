@@ -16,7 +16,7 @@ export function Recuperar({ onBack }: { onBack: () => void }) {
       <h1 ref={titulo} tabIndex={-1}>Recuperar contraseña</h1>
       <p className="dl-sub">El restablecimiento lo gestiona el equipo de Grupo DMC.</p>
 
-      <p className="dl-demo-note">
+      <p className="dl-note">
         Escribe al área de TI de Grupo DMC o a tu ejecutivo de cuenta indicando el correo con el que ingresas, y te entregarán una contraseña nueva.
       </p>
 

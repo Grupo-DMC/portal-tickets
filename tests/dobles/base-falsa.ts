@@ -32,6 +32,12 @@ export interface FVisita { folio: string; cliente_id: number; sucursal_id: numbe
 export interface FCuenta {
   id: number; cliente_id: number; email: string; password_hash: string; nombre: string; activo: boolean; sesion_version: number;
   perfil: string; cargo: string | null; telefono: string | null; sucursales: number[];
+  /** portal.cuenta.usuario: con él entran las cuentas de local (sin @). */
+  usuario?: string;
+  /** La empresa de la cuenta está inactiva (clientes.cliente.activo = 0). */
+  clienteInactivo?: boolean;
+  /** Nunca entró y tiene una invitación sin usar (cuenta «invitada» de sys_clientes). */
+  invitada?: boolean;
 }
 export interface FMensaje { id: number; sucursal_id: number; origen: "TIENDA" | "SOPORTE_DMC"; autor_cliente_id: number | null; autor_nombre: string; texto: string; creado_en: Fecha; leido_en: Fecha | null }
 
@@ -59,6 +65,10 @@ export interface Mundo {
 
 export interface Registro { tag: string; texto: string; params: Params }
 
+/** El código de rol de sys_clientes (portal.rol.codigo) que corresponde al perfil de la cuenta de prueba. */
+export const rolPortalDe = (perfil: string | null): string | null =>
+  perfil === "CLIENTE_ADMIN" ? "r-adm" : perfil === "CLIENTE_TIENDA" ? "r-local" : perfil ? "r-zona" : null;
+
 export class BaseFalsa implements Ejecutor {
   registro: Registro[] = [];
   /** Hace fallar la próxima consulta (corte de conexión, etc.). */
@@ -68,9 +78,9 @@ export class BaseFalsa implements Ejecutor {
   private sucursalesVisibles(texto: string, p: Params): Set<number> {
     const cliente = Number(p.cliente);
     let s = this.mundo.sucursales.filter((x) => x.cliente_id === cliente);
-    if (texto.includes("@cuenta")) {
-      const c = this.mundo.cuentas.find((x) => x.id === Number(p.cuenta));
-      const asignadas = new Set(c?.sucursales ?? []);
+    // El filtro de tiendas va como lista JSON (@sucursales): las tiendas del alcance de la cuenta.
+    if (texto.includes("@sucursales")) {
+      const asignadas = new Set<number>(JSON.parse(String(p.sucursales)));
       s = s.filter((x) => asignadas.has(x.id));
     }
     if (/s\.id\s*=\s*@sucursal/.test(texto)) s = s.filter((x) => x.id === Number(p.sucursal));
@@ -99,6 +109,30 @@ export class BaseFalsa implements Ejecutor {
 
     // Cuentas (login): se reconocen por su texto, no por etiqueta.
     if (!tag) {
+      // Paso 1 de las cuentas de cliente: quién es y de qué cliente.
+      if (/^SELECT u\.id, u\.cliente_id FROM seguridad\.usuario_cliente u/.test(texto)) {
+        const f = texto.includes("u.email = @id") ? m.cuentas.filter((c) => c.email === p.id)
+          : texto.includes("pc.usuario = @id") ? m.cuentas.filter((c) => c.usuario === p.id)
+          : m.cuentas.filter((c) => c.id === Number(p.id));
+        return f.map((c) => ({ id: c.id, cliente_id: c.cliente_id }));
+      }
+      // Paso 2: rol y tiendas, ya acotado a su cliente.
+      if (/FROM seguridad\.usuario_cliente u/.test(texto) && texto.includes("portal.cuenta pc")) {
+        // Cuentas como las define sys_clientes (portal.cuenta + portal.rol): lib/data/db/cuentas-portal.ts.
+        const f = m.cuentas.filter((c) => c.id === Number(p.id) && c.cliente_id === Number(p.cliente));
+        return f.map((c) => {
+          const rol = c.perfil === "CLIENTE_ADMIN" ? "r-adm" : c.perfil === "CLIENTE_TIENDA" ? "r-local" : "r-zona";
+          const todas = m.sucursales.filter((x) => x.cliente_id === c.cliente_id && x.activo).map((x) => x.id).join(",") || null;
+          return {
+            id: c.id, cliente_id: c.cliente_id, email: c.email, nombre: c.nombre, password_hash: c.password_hash, activo: c.activo,
+            sesion_version: c.sesion_version, ultimo_acceso: c.invitada ? null : "2026-11-01T10:00:00", cliente_activo: !c.clienteInactivo,
+            alcance_tipo: c.perfil === "CLIENTE_ADMIN" ? "todo" : "sucursales", cargo: c.cargo, telefono: c.telefono, rol_codigo: rol,
+            permisos: "dash,suc,vis,pdf,tk,cot", invitaciones: c.invitada ? 1 : 0,
+            suc_todo: c.perfil === "CLIENTE_ADMIN" ? todas : null, suc_regiones: null,
+            suc_asignadas: c.perfil === "CLIENTE_ADMIN" ? null : c.sucursales.join(",") || null,
+          };
+        });
+      }
       if (/FROM seguridad\.usuario_cliente u/.test(texto)) {
         const f = texto.includes("u.email = @email") ? m.cuentas.filter((c) => c.email === p.email) : m.cuentas.filter((c) => c.id === Number(p.id));
         return f.map((c) => ({ ...c, sucursales: c.sucursales.join(",") || null }));
@@ -123,7 +157,7 @@ export class BaseFalsa implements Ejecutor {
       case "equipos": return m.equipos.filter((e) => vis.has(e.sucursal_id) && e.activo).map((e) => ({ sucursal_id: e.sucursal_id, serie: e.serie, modelo: e.modelo, ubicacion: e.ubicacion }));
       case "tickets": return m.tickets.filter((t) => vis.has(t.sucursal_id)).map((t) => {
         const orden = m.ticketTipos.filter((x) => x.ticket_id === t.id).sort((a, b) => a.orden - b.orden).map((x) => x.tipo).join(",");
-        return { ...t, tipos: orden || t.tipos };
+        return { ...t, tipos: orden || t.tipos, rol_autor: rolPortalDe(t.perfil_autor) };
       });
       case "visitas": return m.visitas.filter((v) => v.cliente_id === cliente && vis.has(v.sucursal_id)).map((v) => ({ ...v }));
       case "encargados": {
@@ -140,7 +174,7 @@ export class BaseFalsa implements Ejecutor {
       case "ticket.comentarios":
         return m.comentarios.filter((c) => c.ticket_id === Number(p.ticket) && !c.interno)
           .sort((a, b) => a.creado_en.getTime() - b.creado_en.getTime() || a.id - b.id)
-          .map((c) => ({ origen: c.origen, autor_nombre: c.autor_nombre, texto: c.texto, creado_en: c.creado_en, autor_id: c.autor_cliente_id, perfil: c.perfil }));
+          .map((c) => ({ origen: c.origen, autor_nombre: c.autor_nombre, texto: c.texto, creado_en: c.creado_en, autor_id: c.autor_cliente_id, rol_autor: rolPortalDe(c.perfil) }));
       case "ticket.eventos": return m.eventos.filter((e) => e.ticket_id === Number(p.ticket) && e.tipo === "est").map((e) => ({ tipo: e.tipo, titulo: e.titulo, creado_en: e.creado_en }));
       case "ticket.adjuntos": return m.adjuntos.filter((a) => a.ticket_id === Number(p.ticket) && a.comentario_id === null).map((a) => ({ nombre: a.nombre }));
 

@@ -4,9 +4,8 @@ import type { RolPortal } from "@/lib/types";
 // regla se pueda probar sola y la usen igual el servidor y los componentes.
 //
 // ADMIN y COORDINADOR son los roles de la BD (seguridad.usuario_rol) y entran
-// como personal de DMC. Los CLIENTE_* son PROVISIONALES: la base no tiene hoy un
-// rol ni un vínculo usuario→cliente (ver docs/DATOS_PENDIENTES.md). Mientras no
-// se confirme cómo se modelan, solo los usa el adaptador `mock`.
+// como personal de DMC. Los CLIENTE_* son los perfiles de este portal para las
+// cuentas de cliente (seguridad.usuario_cliente).
 
 export const ROLES: readonly RolPortal[] = ["ADMIN", "COORDINADOR", "CLIENTE_ADMIN", "CLIENTE_TIENDA", "CLIENTE_OPERACIONES"];
 

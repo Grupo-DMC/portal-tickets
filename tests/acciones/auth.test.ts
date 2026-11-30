@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-import { MAX_INTENTOS, autenticar, cuentaDemo, exigirSesion, reiniciarIntentos } from "@/lib/auth";
+import { MAX_INTENTOS, autenticar, exigirSesion, reiniciarIntentos } from "@/lib/auth";
 import { fijarEjecutor } from "@/lib/db/ejecutor";
 import { BaseFalsa, crearMundo, type Mundo } from "../dobles/base-falsa";
 
@@ -100,19 +100,40 @@ describe("autenticar (contra la base simulada)", () => {
   it("el correo viaja como parámetro, nunca dentro del texto SQL", async () => {
     const base = new BaseFalsa(mundo);
     fijarEjecutor(base);
-    await autenticar("x'; DROP TABLE t;--", CLAVE);
+    await autenticar("x@'; DROP TABLE t;--", CLAVE);
     for (const q of base.registro) {
       expect(q.texto).not.toContain("DROP TABLE");
-      expect(q.params.email).toBe("x'; drop table t;--"); // el login normaliza a minúsculas
+      expect(q.params.email ?? q.params.id).toBe("x@'; drop table t;--"); // el login normaliza a minúsculas
     }
+  });
+
+  describe("las cuentas son las de sys_clientes", () => {
+    it("una cuenta de local entra con su usuario (sin @)", async () => {
+      mundo.cuentas.find((c) => c.id === 21)!.usuario = "tienda.a";
+      const r = await autenticar("  Tienda.A ", CLAVE);
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(r.usuario).toMatchObject({ idReal: 21, roles: ["CLIENTE_TIENDA"], sucursales: [101] });
+    });
+
+    it("un usuario de local no sirve con otra clave ni si no existe", async () => {
+      mundo.cuentas.find((c) => c.id === 21)!.usuario = "tienda.a";
+      expect((await autenticar("tienda.a", "otra-clave")).ok).toBe(false);
+      expect((await autenticar("nadie.por.aqui", CLAVE)).ok).toBe(false);
+    });
+
+    it("una cuenta cuya empresa está inactiva no entra", async () => {
+      mundo.cuentas.find((c) => c.id === 11)!.clienteInactivo = true;
+      expect((await autenticar(CORREO, CLAVE)).ok).toBe(false);
+    });
+
+    it("una cuenta invitada que aún no acepta la invitación no entra", async () => {
+      mundo.cuentas.find((c) => c.id === 11)!.invitada = true;
+      expect((await autenticar(CORREO, CLAVE)).ok).toBe(false);
+    });
   });
 });
 
-describe("cuentaDemo / exigirSesion", () => {
-  it("ya no hay cuenta de demostración", () => {
-    expect(cuentaDemo()).toBeNull();
-  });
-
+describe("exigirSesion", () => {
   it("exigirSesion sin cookie redirige a /login", async () => {
     await expect(exigirSesion()).rejects.toThrow("NEXT_REDIRECT:/login");
   });

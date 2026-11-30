@@ -1,6 +1,7 @@
 import "server-only";
-import { T } from "@/lib/db/esquema";
+import { PORTAL as P, T } from "@/lib/db/esquema";
 import { consultaCon, num, sql, type Parametro } from "@/lib/data/sql";
+import { esRolDeTienda, telefonoNacional } from "@/lib/cuenta-portal";
 import { estadoDeBd, prioridadDeBd, tipoDeBd } from "../codigos";
 import type { TipoFalla } from "../catalogos";
 import type { Alcance, DatosCliente, Persona, Visita } from "../portal";
@@ -10,11 +11,12 @@ import type { Equipo, Ticket } from "../tickets";
 // Lecturas del portal del cliente y del portal de tienda en DMC_Core. SOLO LECTURA.
 //
 // Regla de oro: TODA consulta lleva `cliente_id = @cliente` (el de la SESIÓN) y,
-// si la cuenta tiene tiendas asignadas, `s.id IN (…usuario_sucursal…)`. Un id de
-// otra empresa no aparece nunca: para el portal simplemente no existe. En el
-// portal de tienda se suma `s.id = @sucursal` (la tienda elegida, ya validada
-// contra usuario_sucursal). Cada consulta lleva una etiqueta `/* q:… */` que
-// las pruebas usan para reconocerla.
+// si la cuenta no ve todas las tiendas, `s.id IN (@sucursales)`: las tiendas de su
+// alcance en sys_clientes (portal.cuenta), que lib/data/db/cuentas-portal.ts
+// resuelve en cada petición. Un id de otra empresa no aparece nunca: para el
+// portal simplemente no existe. En el portal de tienda se suma `s.id = @sucursal`
+// (la tienda elegida, ya validada contra esa misma lista). Cada consulta lleva
+// una etiqueta `/* q:… */` que las pruebas usan para reconocerla.
 //
 // Columnas verificadas contra sql/001 a 008 y ddl_dmc_core.sql. Lo que la base
 // no tiene (zona de la tienda, duración de la visita) se toma de lo más
@@ -27,12 +29,13 @@ export const filtroTiendas = (a: Alcance) =>
   [
     a.sucursales === null
       ? ""
-      : `AND s.id IN (SELECT us.sucursal_id FROM ${T.usuario_sucursal} us WHERE us.usuario_cliente_id = @cuenta)`,
+      : "AND s.id IN (SELECT CAST(j.[value] AS bigint) FROM OPENJSON(@sucursales) j)",
     a.sucursalId == null ? "" : "AND s.id = @sucursal",
   ].join(" ");
 export const params = (a: Alcance): Parametro[] => [
   ["cliente", sql.BigInt, a.clienteId],
   ["cuenta", sql.BigInt, a.cuentaId],
+  ...(a.sucursales === null ? [] : [["sucursales", sql.NVarChar(sql.MAX), JSON.stringify(a.sucursales)] as Parametro]),
   ...(a.sucursalId == null ? [] : [["sucursal", sql.BigInt, a.sucursalId] as Parametro]),
 ];
 
@@ -44,7 +47,7 @@ interface FilaTicket {
   contacto_nombre: string | null; contacto_telefono: string | null; tecnico: string | null;
   creado_en: Date; actualizado_en: Date; asignado_en: Date | null; resuelto_en: Date | null; cerrado_en: Date | null;
   visita_en: Date | null; solucion: string | null; anterior: string | null;
-  autor: string | null; perfil_autor: string | null; cerrado_por: string | null; desde: string | null;
+  autor: string | null; rol_autor: string | null; cerrado_por: string | null; desde: string | null;
 }
 interface FilaVisita {
   folio: string; sucursal_id: string | number; fecha: string; hora: string | null; estado: string;
@@ -78,7 +81,7 @@ export async function leerDatosCliente(a: Alcance): Promise<DatosCliente> {
               t.creado_en, t.actualizado_en, t.asignado_en, t.resuelto_en, t.cerrado_en,
               (SELECT MIN(ev.creado_en) FROM ${T.ticket_evento} ev WHERE ev.ticket_id = t.id AND ev.tipo = 'visita') AS visita_en,
               t.solucion, ant.folio AS anterior,
-              uc.nombre AS autor, pf.perfil AS perfil_autor, t.desde,
+              uc.nombre AS autor, pr.codigo AS rol_autor, t.desde,
               (SELECT TOP 1 uc2.nombre FROM ${T.ticket_evento} ev2
                  JOIN ${T.usuario_cliente} uc2 ON uc2.id = ev2.usuario_cliente_id
                 WHERE ev2.ticket_id = t.id AND ev2.tipo = 'cierre' ORDER BY ev2.id DESC) AS cerrado_por
@@ -88,7 +91,8 @@ export async function leerDatosCliente(a: Alcance): Promise<DatosCliente> {
          LEFT JOIN ${T.tecnico} tec ON tec.id = t.tecnico_id
          LEFT JOIN ${T.ticket} ant ON ant.id = t.ticket_anterior_id
          LEFT JOIN ${T.usuario_cliente} uc ON uc.id = t.creado_por_cliente
-         LEFT JOIN ${T.usuario_perfil} pf ON pf.usuario_cliente_id = t.creado_por_cliente
+         LEFT JOIN ${P.cuenta} pc ON pc.cuenta_id = t.creado_por_cliente
+         LEFT JOIN ${P.rol} pr ON pr.id = pc.rol_id AND pr.cliente_id = pc.cliente_id
         WHERE s.cliente_id = @cliente AND t.activo = 1 ${filtroTiendas(a)}`, p),
     consultaCon<FilaVisita>(
       `/* q:visitas */ SELECT v.folio, v.sucursal_id, CONVERT(varchar(10), v.fecha_programada, 23) AS fecha,
@@ -102,13 +106,14 @@ export async function leerDatosCliente(a: Alcance): Promise<DatosCliente> {
         WHERE v.cliente_id = @cliente AND s.cliente_id = @cliente AND v.activo = 1
           AND v.estado NOT IN ('CANCELADA', 'CANCELADA_ADMIN') ${filtroTiendas(a)}`, p),
     consultaCon<FilaEncargado>(
-      `/* q:encargados */ SELECT us.sucursal_id, u.nombre, pf.telefono
-         FROM ${T.usuario_sucursal} us
-         JOIN ${T.usuario_perfil} pf ON pf.usuario_cliente_id = us.usuario_cliente_id AND pf.perfil = 'CLIENTE_TIENDA'
-         JOIN ${T.usuario_cliente} u ON u.id = us.usuario_cliente_id AND u.activo = 1 AND u.cliente_id = @cliente
-         JOIN ${T.sucursal} s ON s.id = us.sucursal_id AND s.cliente_id = @cliente
-        WHERE 1 = 1 ${filtroTiendas(a)}
-        ORDER BY us.sucursal_id, u.nombre`, p),
+      `/* q:encargados */ SELECT cs.sucursal_id, u.nombre, pc.telefono
+         FROM ${P.cuenta_sucursal} cs
+         JOIN ${P.cuenta} pc ON pc.cuenta_id = cs.cuenta_id AND pc.cliente_id = @cliente
+         JOIN ${P.rol} pr ON pr.id = pc.rol_id AND pr.cliente_id = pc.cliente_id AND pr.codigo IN ('r-tienda', 'r-local')
+         JOIN ${T.usuario_cliente} u ON u.id = cs.cuenta_id AND u.activo = 1 AND u.cliente_id = @cliente
+         JOIN ${T.sucursal} s ON s.id = cs.sucursal_id AND s.cliente_id = @cliente
+        WHERE cs.cliente_id = @cliente ${filtroTiendas(a)}
+        ORDER BY cs.sucursal_id, u.nombre`, p),
   ]);
 
   const equipos = new Map<string, Equipo[]>();
@@ -149,7 +154,7 @@ export async function leerDatosCliente(a: Alcance): Promise<DatosCliente> {
       solucion: f.solucion,
       anterior: f.anterior,
       autor: f.autor ?? undefined,
-      creadoPor: f.perfil_autor === "CLIENTE_TIENDA" ? (f.autor ?? undefined) : undefined,
+      creadoPor: esRolDeTienda(f.rol_autor) ? (f.autor ?? undefined) : undefined,
       desde: f.desde,
       test: false,
       coment: [],
@@ -170,7 +175,7 @@ export async function leerDatosCliente(a: Alcance): Promise<DatosCliente> {
   const encargados: Record<string, Persona> = {};
   for (const e of encargadosF) {
     const k = String(num(e.sucursal_id));
-    encargados[k] ??= { nombre: e.nombre, tel: e.telefono ?? "" };
+    encargados[k] ??= { nombre: e.nombre, tel: telefonoNacional(e.telefono) };
   }
 
   const emp = empresa[0] ?? { nombre: "Empresa", razon: "", rut: "" };
@@ -185,7 +190,7 @@ export async function leerDatosCliente(a: Alcance): Promise<DatosCliente> {
   };
 }
 
-interface FilaComentario { origen: string; autor_nombre: string; texto: string; creado_en: Date; autor_id: string | number | null; perfil: string | null }
+interface FilaComentario { origen: string; autor_nombre: string; texto: string; creado_en: Date; autor_id: string | number | null; rol_autor: string | null }
 interface FilaEvento { tipo: string; titulo: string; creado_en: Date }
 interface FilaAdjunto { nombre: string }
 
@@ -203,10 +208,11 @@ export async function leerDetalleTicket(a: Alcance, folio: string): Promise<Pick
   const pi: Parametro[] = [...params(a), ["ticket", sql.BigInt, num(idF[0].id)]];
   const [com, ev, adj] = await Promise.all([
     consultaCon<FilaComentario>(
-      `/* q:ticket.comentarios */ SELECT c.origen, c.autor_nombre, c.texto, c.creado_en, tc.autor_cliente_id AS autor_id, pf.perfil
+      `/* q:ticket.comentarios */ SELECT c.origen, c.autor_nombre, c.texto, c.creado_en, tc.autor_cliente_id AS autor_id, pr.codigo AS rol_autor
          FROM ${T.v_ticket_comentario_cliente} c
          JOIN ${T.ticket_comentario} tc ON tc.id = c.id AND tc.ticket_id = c.ticket_id
-         LEFT JOIN ${T.usuario_perfil} pf ON pf.usuario_cliente_id = tc.autor_cliente_id
+         LEFT JOIN ${P.cuenta} pc ON pc.cuenta_id = tc.autor_cliente_id
+         LEFT JOIN ${P.rol} pr ON pr.id = pc.rol_id AND pr.cliente_id = pc.cliente_id
         WHERE c.ticket_id = @ticket AND c.cliente_id = @cliente ORDER BY c.creado_en, c.id`, pi),
     // 'nota' queda fuera: los mensajes ya se muestran y una nota puede ser interna.
     // 'crea', 'asig', 'visita' y 'res' se dibujan desde las fechas del ticket.
@@ -222,8 +228,8 @@ export async function leerDetalleTicket(a: Alcance, folio: string): Promise<Pick
   return {
     coment: com.map((c) => ({
       autor: c.autor_nombre,
-      // Los mensajes de la tienda se distinguen de los de la oficina por el perfil de quien escribe.
-      rol: c.origen !== "CLIENTE" ? "dmc" : c.perfil === "CLIENTE_TIENDA" ? "local" : "cliente",
+      // Los mensajes de la tienda se distinguen de los de la oficina por el rol (en sys_clientes) de quien escribe.
+      rol: c.origen !== "CLIENTE" ? "dmc" : esRolDeTienda(c.rol_autor) ? "local" : "cliente",
       fecha: ms(c.creado_en)!,
       txt: c.texto,
       propio: c.autor_id != null && num(c.autor_id) === a.cuentaId,

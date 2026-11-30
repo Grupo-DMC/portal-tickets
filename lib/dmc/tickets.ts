@@ -1,5 +1,5 @@
 // Reglas del ticket y series de los gráficos, tal como las calcula el prototipo.
-// Funciones puras: sirven igual con datos de ejemplo o de la base.
+// Funciones puras: no consultan nada.
 
 import { CIERRE_H, SLA_H, TIPOS, type ClaseSla, type Estado, type Prioridad, type TipoFalla } from "./catalogos";
 import { DIA, H, MES, MES_L, durFmt, normalizar } from "./formato";
@@ -17,7 +17,7 @@ export type Mensaje = {
   /** Lo escribió la cuenta de la sesión ("Tú" en la conversación). */
   propio?: boolean;
 };
-/** Evento del recorrido que guarda la base (ticket_evento) o una acción en la demo. */
+/** Evento del recorrido que guarda la base (ticket_evento). */
 export type Evento = { fecha: number; txt: string; hecho?: boolean };
 
 export type Ticket = {
@@ -44,7 +44,7 @@ export type Ticket = {
   anterior?: string | null;
   /** Nombres de los adjuntos de la solicitud original. */
   adjuntos?: string[];
-  /** Estado guardado en la base. Sin él, se deduce de las fechas (demo). */
+  /** Estado guardado en la base. Sin él, se deduce de las fechas. */
   estadoFijo?: Estado;
   /** Cierre registrado (confirmado por el cliente o por DMC). */
   cerrado?: number | null;

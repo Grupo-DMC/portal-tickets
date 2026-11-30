@@ -1,6 +1,6 @@
 import "server-only";
 import sql from "mssql";
-import { ejecutor, type Parametro } from "@/lib/db/ejecutor";
+import { ejecutor, type OpcionesLectura, type Parametro } from "@/lib/db/ejecutor";
 import { exigirSoloLectura } from "@/lib/db/guardias";
 
 // Utilidades comunes de las lecturas en DMC_Core. Toda consulta sale por
@@ -34,9 +34,9 @@ export { exigirSoloLectura };
 export type { Parametro };
 
 /** Ejecuta una consulta de lectura parametrizada. Nunca interpoles valores en el texto. */
-export async function consultaCon<T>(texto: string, params: Parametro[] = []): Promise<T[]> {
+export async function consultaCon<T>(texto: string, params: Parametro[] = [], opciones?: OpcionesLectura): Promise<T[]> {
   exigirSoloLectura(texto);
-  return ejecutor().leer<T>(texto, params);
+  return ejecutor().leer<T>(texto, params, opciones);
 }
 
 /** Ejecuta una consulta de lectura sin parámetros. */

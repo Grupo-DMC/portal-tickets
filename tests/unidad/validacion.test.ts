@@ -24,9 +24,17 @@ describe("entradaLogin", () => {
   });
 
   it("rechaza un correo inválido y lo reporta en el campo mail", () => {
-    const r = validar(entradaLogin, { mail: "no-es-correo", pass: "x", recordar: "" }, "test");
+    const r = validar(entradaLogin, { mail: "no-es@correo", pass: "x", recordar: "" }, "test");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(Object.keys(r.errores)).toContain("mail");
+  });
+
+  it("acepta el usuario de una cuenta de local (sin @) y rechaza uno mal formado", () => {
+    const ok = validar(entradaLogin, { mail: " Puma.Mall.Paseo-Valdivia ", pass: "x", recordar: "" }, "test");
+    expect(ok).toEqual({ ok: true, datos: { mail: "puma.mall.paseo-valdivia", pass: "x", recordar: false } });
+    for (const mail of ["abc", "con espacio", "x".repeat(41), "raro_guion_bajo", "", "@", "a@b"]) {
+      expect(validar(entradaLogin, { mail, pass: "x", recordar: "" }, "test").ok, mail).toBe(false);
+    }
   });
 
   it("rechaza contraseña vacía o absurdamente larga", () => {

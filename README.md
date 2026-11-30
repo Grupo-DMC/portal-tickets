@@ -53,7 +53,6 @@ Estado del servicio: `GET /api/salud` responde `{"ok":true}` si la base contesta
 | `npm run lint` | ESLint |
 | `npm test` | Pruebas (Vitest). **Ninguna toca una base real**: usan un doble en memoria (`tests/dobles/base-falsa.ts`) |
 | `npm run secreto` | Genera un valor para `SESSION_SECRET` |
-| `npm run cuenta -- --cliente … --sucursal … --correo … --nombre … --perfil …` | Escribe un script SQL en `/sql` con el INSERT de una cuenta de cliente (hash bcrypt de una clave temporal). **No se conecta a la base.** |
 
 ## Base de datos
 

@@ -7,7 +7,7 @@
 //   * "Repetida"  = el mismo equipo (serie) tuvo otro ticket resuelto en los
 //                   30 días anteriores a la creación de este.
 //
-// Funciones puras: sirven igual en el servidor, en pruebas y con la demo.
+// Funciones puras: sirven igual en el servidor y en las pruebas.
 
 import { SLA_H } from "./catalogos";
 import { DIA, H } from "./formato";

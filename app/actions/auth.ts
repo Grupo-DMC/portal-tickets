@@ -9,12 +9,12 @@ import { entradaLogin } from "@/lib/validacion/auth";
 
 export type LoginState = { error?: string };
 
-// Mensaje único para credenciales malas: no distingue entre correo inexistente,
+// Mensaje único para credenciales malas: no distingue entre correo o usuario inexistente,
 // contraseña incorrecta y cuenta desactivada, para no confirmar qué correos existen.
 const BLOQUEADA =
   "Cuenta bloqueada por 15 minutos por exceso de intentos. Intenta más tarde o contacta a tu ejecutivo de cuenta.";
 const credencialesInvalidas = (restantes: number) =>
-  `Correo o contraseña incorrectos. Te quedan ${restantes} intentos antes de que la cuenta se bloquee por 15 minutos.`;
+  `Correo, usuario o contraseña incorrectos. Te quedan ${restantes} intentos antes de que la cuenta se bloquee por 15 minutos.`;
 
 export async function loginAction(_: LoginState, fd: FormData): Promise<LoginState> {
   const v = validar(entradaLogin, { mail: fd.get("mail"), pass: fd.get("pass"), recordar: fd.get("recordar") }, "login");

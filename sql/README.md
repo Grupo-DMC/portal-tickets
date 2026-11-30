@@ -44,6 +44,16 @@ Si se aprueban 003 a 008 en otra base: copiarlas a `DataGripProjects/DMC/migraci
 | Personal DMC | `seguridad.usuario` | `seguridad.usuario_rol` (`ADMIN`, `COORDINADOR`, `TECNICO`) |
 | Cliente | `seguridad.usuario_cliente` (con `cliente_id`) | `tickets.usuario_perfil` y `tickets.usuario_sucursal` |
 
+### Mismas cuentas que sys_clientes (desde el 2026-11-30)
+
+Las cuentas de cliente se crean y administran **solo en sys_clientes**; aquí se leen (`portal.cuenta`, `portal.rol`,
+`portal.rol_permiso`, `portal.cuenta_region`, `portal.cuenta_sucursal`). Entonces:
+
+- `tickets.usuario_perfil` y `tickets.usuario_sucursal` dejan de usarse para entrar.
+- `012`, el ejemplo `011` y `npm run cuenta` quedan sin uso: una cuenta creada así no tiene ficha en `portal.cuenta` y no entra.
+- No hay script nuevo que ejecutar en esta carpeta. Para revisar quién puede entrar:
+  [`diagnosticos/cuentas_portal_requisitos.sql`](diagnosticos/cuentas_portal_requisitos.sql) (solo lectura).
+
 ## Reglas que garantiza la base
 
 - El equipo de un ticket es de la misma sucursal, y la subcategoría del mismo tipo.

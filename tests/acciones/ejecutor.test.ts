@@ -7,6 +7,7 @@ const getPool = vi.fn(async () => ({ request }));
 const reiniciarPool = vi.fn(async () => {});
 vi.mock("@/lib/db/pool", () => ({ getPool: () => getPool(), reiniciarPool: () => reiniciarPool() }));
 
+import sql from "mssql";
 import { BaseNoDisponible } from "@/lib/db/errores";
 import { ejecutor, fijarEjecutor } from "@/lib/db/ejecutor";
 
@@ -95,5 +96,36 @@ describe("fijarEjecutor", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("ejecutor.leer · cliente declarado para la seguridad por fila", () => {
+  const enviado = () => {
+    const req = request.mock.results.at(-1)!.value as { input: ReturnType<typeof vi.fn> };
+    const entradas = Object.fromEntries(req.input.mock.calls.map((c) => [c[0], c[2]]));
+    return { texto: query.mock.calls.at(-1)![0] as string, entradas };
+  };
+  const pedir = async (...args: Parameters<ReturnType<typeof ejecutor>["leer"]>) => {
+    query.mockResolvedValue({ recordset: [] });
+    const p = ejecutor().leer(...args);
+    await vi.runAllTimersAsync();
+    await p;
+    return enviado();
+  };
+
+  it("antepone el contexto con el cliente de la consulta, y la consulta queda intacta", async () => {
+    const r = await pedir("SELECT 1 AS n WHERE @cliente = 4", [["cliente", sql.BigInt, 4]]);
+    expect(r.texto).toMatch(/^EXEC sp_set_session_context[^\n]+@__cliente;\nEXEC sp_set_session_context[^\n]+@__modo;\nSELECT 1 AS n/);
+    expect(r.entradas).toEqual({ __cliente: 4, __modo: null, cliente: 4 });
+  });
+
+  it("la identificación del login declara el modo login", async () => {
+    expect((await pedir("SELECT 1 AS n", [], { login: true })).entradas).toEqual({ __cliente: null, __modo: "login" });
+  });
+
+  it("el guardia de solo lectura sigue revisando la consulta, no el contexto", async () => {
+    query.mockResolvedValue({ recordset: [] });
+    await expect(ejecutor().leer("EXEC sp_set_session_context @key = N'es_admin', @value = 1")).rejects.toThrow(/solo lectura/);
+    expect(query).not.toHaveBeenCalled();
   });
 });

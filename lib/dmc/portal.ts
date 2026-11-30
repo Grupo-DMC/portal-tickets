@@ -31,7 +31,7 @@ export type DatosCliente = {
   tiendaPrueba: Tienda;
   tickets: Ticket[];
   visitas: Visita[];
-  /** Encargado de cada tienda (tickets.usuario_sucursal), por id de tienda. */
+  /** Encargado de cada tienda (cuentas de tienda de sys_clientes), por id de tienda. */
   encargados: Record<string, Persona>;
 };
 

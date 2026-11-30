@@ -56,6 +56,18 @@ export function calificado(objeto: Objeto): string {
   return `${grupoDe(objeto)}.${objeto}`;
 }
 
+// Tablas de sys_clientes (esquema `portal`): de ellas salen el rol y las tiendas de
+// cada cuenta de cliente. Van aparte de OBJETOS_POR_ESQUEMA porque ese esquema no es
+// de este portal y sus «rol» y «rol_permiso» chocan con los de seguridad. Solo lectura.
+export const PORTAL = {
+  cuenta: "portal.cuenta",
+  rol: "portal.rol",
+  rol_permiso: "portal.rol_permiso",
+  cuenta_region: "portal.cuenta_region",
+  cuenta_sucursal: "portal.cuenta_sucursal",
+  cuenta_token: "portal.cuenta_token",
+} as const;
+
 /**
  * Nombres calificados.
  *

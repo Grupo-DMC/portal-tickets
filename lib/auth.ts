@@ -183,11 +183,3 @@ export function inicioDe(usuario: Pick<Usuario, "tipo" | "roles">): string {
   if (usuario.tipo === "dmc") return "/mesa";
   return usuario.roles.includes("CLIENTE_TIENDA") ? "/local" : "/portal";
 }
-
-/**
- * Ya no hay cuenta de demostración: el portal solo trabaja con DMC_Core. Se deja
- * la función (devuelve null) para no tocar la pantalla de ingreso.
- */
-export function cuentaDemo(): { correo: string; nombre: string; clave: string } | null {
-  return null;
-}

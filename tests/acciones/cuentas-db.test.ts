@@ -85,35 +85,45 @@ describe("leerCredencialPorCorreo", () => {
     expect(c?.usuario.tel).toBe("");
   });
 
-  it("una cuenta de cliente con perfil entra con su empresa, id real y tiendas", async () => {
-    consultaConMock.mockResolvedValueOnce([]).mockResolvedValueOnce([{
+  it("si no es personal DMC, busca entre las cuentas de cliente de sys_clientes (portal.cuenta)", async () => {
+    consultaConMock.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "7", cliente_id: "3" }]).mockResolvedValueOnce([{
       id: "7", cliente_id: "3", email: "ops@cliente.test", password_hash: "$2b$10$x", nombre: "Olga Paz", activo: true,
-      sesion_version: 2, perfil: "CLIENTE_OPERACIONES", cargo: "Operaciones", telefono: null, sucursales: "11,12",
+      sesion_version: 2, ultimo_acceso: "2026-11-01T10:00:00", cliente_activo: true, alcance_tipo: "regiones", cargo: "Operaciones",
+      telefono: null, rol_codigo: "r-zona", permisos: "dash,suc,vis,tk", invitaciones: 0, suc_todo: null, suc_regiones: "11,12", suc_asignadas: null,
     }]);
     const c = await leerCredencialPorCorreo("ops@cliente.test");
     expect(c?.usuario).toMatchObject({ tipo: "cliente", idReal: 7, clienteId: 3, sucursales: [11, 12], roles: ["CLIENTE_OPERACIONES"] });
     expect(c!.usuario.id).toBeGreaterThan(1_000_000_000_000);
+    expect(consultaConMock.mock.calls[2][0]).toMatch(/portal\.cuenta/);
   });
 
-  it("un encargado de tienda sin tienda asignada no entra", async () => {
-    consultaConMock.mockResolvedValueOnce([]).mockResolvedValueOnce([{
-      id: "8", cliente_id: "3", email: "t@cliente.test", password_hash: "$2b$10$x", nombre: "T", activo: true,
-      sesion_version: 0, perfil: "CLIENTE_TIENDA", cargo: null, telefono: null, sucursales: null,
-    }]);
-    expect(await leerCredencialPorCorreo("t@cliente.test")).toBeNull();
+  it("un usuario sin @ (cuenta de local) no consulta al personal DMC: va directo a portal.cuenta", async () => {
+    consultaConMock.mockResolvedValueOnce([]);
+    expect(await leerCredencialPorCorreo("puma.mall.paseo")).toBeNull();
+    expect(consultaConMock).toHaveBeenCalledTimes(1);
+    expect(consultaConMock.mock.calls[0][0]).toMatch(/pc\.usuario = @id/);
   });
 
   it("consulta por parámetro: el correo no se interpola en el texto SQL", async () => {
     consultaConMock.mockResolvedValueOnce([]);
-    await leerCredencialPorCorreo("x'; DROP TABLE t;--");
+    await leerCredencialPorCorreo("x@'; DROP TABLE t;--");
     const [texto, params] = consultaConMock.mock.calls[0];
     expect(texto).not.toContain("DROP TABLE");
     expect(params?.[0][0]).toBe("email");
-    expect(params?.[0][2]).toBe("x'; DROP TABLE t;--");
+    expect(params?.[0][2]).toBe("x@'; DROP TABLE t;--");
   });
 });
 
 describe("leerUsuarioPorId", () => {
+  it("un id de cuenta de cliente (con BASE_ID_CLIENTE) lee las cuentas de cliente con el id real", async () => {
+    consultaConMock.mockResolvedValueOnce([{ id: "7", cliente_id: "3" }]).mockResolvedValueOnce([]);
+    expect(await leerUsuarioPorId(1_000_000_000_000 + 7)).toBeNull();
+    const [quien, ficha] = consultaConMock.mock.calls;
+    expect(quien[0]).toMatch(/seguridad\.usuario_cliente/);
+    expect(quien[1]?.[0][2]).toBe(7);
+    expect(ficha[0]).toMatch(/portal\.cuenta/);
+  });
+
   it("devuelve null para un rol que no es de DMC", async () => {
     consultaConMock.mockResolvedValueOnce([fila("CLIENTE_ADMIN")]);
     expect(await leerUsuarioPorId(15)).toBeNull();

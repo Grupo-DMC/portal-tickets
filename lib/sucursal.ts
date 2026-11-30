@@ -4,7 +4,7 @@ import { COOKIE_SUCURSAL, opcionesCookie } from "@/lib/session";
 
 // La tienda elegida en el portal de tienda (cuentas con más de una). Es solo una
 // PREFERENCIA de pantalla, nunca un permiso: cada petición la vuelve a validar contra
-// las tiendas asignadas a la cuenta en la base (tickets.usuario_sucursal).
+// las tiendas del alcance de la cuenta en la base (portal.cuenta, de sys_clientes).
 
 /** El id guardado, o null si no hay o no es un número válido. */
 export async function getSucursalElegida(): Promise<number | null> {

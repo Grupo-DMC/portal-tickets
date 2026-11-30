@@ -10,7 +10,7 @@ import logo from "./assets/logo-dmc.png";
 import "./login.css";
 
 /** Login único de Grupo DMC. Vistas: iniciar sesión y recuperar contraseña. */
-export function Login({ fontClass, demo }: { fontClass: string; demo: { correo: string; clave: string } | null }) {
+export function Login({ fontClass }: { fontClass: string }) {
   const [vista, setVista] = useState<"login" | "recuperar">("login");
   const ondasRef = useRef<OndasApi>(null);
   const envoltorioRef = useRef<HTMLElement>(null);
@@ -40,7 +40,6 @@ export function Login({ fontClass, demo }: { fontClass: string; demo: { correo: 
 
             {vista === "login" ? (
               <LoginForm
-                inicial={demo ?? { correo: "", clave: "" }}
                 onShake={sacudir}
                 onForgot={() => ir("recuperar")}
                 onSubmit={() => ondasRef.current?.pulse()}
@@ -53,7 +52,6 @@ export function Login({ fontClass, demo }: { fontClass: string; demo: { correo: 
 
         <footer className="dl-panel-foot">
           <span>© {new Date().getFullYear()} Grupo DMC · Ideas Tecnológicas de Seguridad</span>
-          {demo && <span className="dl-badge-demo">Modo demostración</span>}
         </footer>
       </main>
     </div>

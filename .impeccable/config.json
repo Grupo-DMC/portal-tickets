@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "app/(dmc)/estilos/04-notificaciones.css"
+        ],
+        "createdAt": "2026-11-30T03:23:21.412Z",
+        "reason": "Claude: CSS literal del prototipo (.nt-q, línea 332); el encargo exige usar solo el estilo del prototipo"
+      }
+    ]
+  }
+}

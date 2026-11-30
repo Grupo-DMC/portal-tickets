@@ -1,7 +1,7 @@
 import type { Comentario, Evento, TicketRow } from "./types";
 
 // Derivados puros de un ticket: no consultan nada, así que los comparten la
-// página de detalle, el PDF del acta y el adaptador mock.
+// página de detalle y el PDF del acta.
 
 /** Los comentarios del ticket; si no tiene hilo propio, el reporte inicial del local. */
 export function comentariosDe(t: TicketRow): Comentario[] {

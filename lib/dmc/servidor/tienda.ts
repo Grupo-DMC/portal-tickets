@@ -15,7 +15,7 @@ import { contarSinLeer, hayChat, leerMensajes } from "./soporte";
 // CLIENTE_TIENDA.
 //
 //   * Cualquier otra cuenta que llegue aquí va a SU portal (exigirTienda).
-//   * La tienda sale de tickets.usuario_sucursal: la cuenta ve solo las suyas. Con
+//   * La tienda sale del alcance de la cuenta en sys_clientes: ve solo las suyas. Con
 //     más de una, la elegida se guarda en una cookie, pero se VUELVE A VALIDAR en
 //     cada petición contra la lista que acaba de leer de la base.
 //   * Todo se lee con el cliente_id de la sesión Y la tienda elegida. Que un

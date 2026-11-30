@@ -112,3 +112,16 @@ está conectado. Ninguno trae datos (no hay nada que filtrar por cliente); falta
 - Zona de la tienda: se usa `clientes.sucursal.region`. Duración de la visita: no se muestra.
 - Cierre automático a las 72 h: la pantalla muestra "Cerrado" pero la base sigue en `RESUELTO` hasta que un proceso lo persista.
 - La hora "ahora" sale de `SYSDATETIME()` de la base (las fechas se guardan en hora del servidor).
+
+## Cuentas compartidas con sys_clientes (2026-11-30)
+
+- El login usa las cuentas de sys_clientes: `lib/data/db/cuentas-portal.ts` y `lib/cuenta-portal.ts`.
+- Las lecturas del portal ya toman de `portal.cuenta` el rol de quien reporta o comenta y el encargado de cada tienda:
+  necesitan que las tablas `portal.*` existan en la base.
+- Cada consulta declara su cliente a la base (`lib/db/contexto.ts`) para la seguridad por fila de sys_clientes.
+- Tickets no obliga a cambiar una contraseña temporal ni escribe `ultimo_acceso_en` ni `seguridad.intento_login`
+  (el freno de intentos es en memoria, por instancia).
+- Las sesiones de cada portal son independientes: se entra en cada uno con la misma cuenta y clave. Cambiar la clave en
+  sys_clientes cierra también las sesiones de tickets (`sesion_version`).
+- La mesa de ayuda (`/mesa`), donde entra el personal de DMC, sigue sin construir. Cuando consulte tablas de cliente
+  tendrá que declarar `es_admin` para la seguridad por fila.

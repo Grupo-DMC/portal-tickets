@@ -4,26 +4,26 @@ import { useActionState, useRef, useState } from "react";
 import { loginAction, type LoginState } from "@/app/actions/auth";
 import { Aviso, BotonEnviar, CampoClave, CampoTexto } from "./campos";
 
-/** Mismo criterio que el servidor (z.email): solo se adelanta el mensaje, la decisión es de loginAction. */
+/** Mismo criterio que el servidor (z.email o usuario): solo se adelanta el mensaje, la decisión es de loginAction. */
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const USUARIO = /^[a-z0-9.-]{4,40}$/i;
 
 function validarCorreo(v: string): string {
-  if (!v) return "Ingresa tu correo corporativo.";
-  return CORREO.test(v) ? "" : "El correo no es válido. Revisa que esté completo, por ejemplo nombre@empresa.cl.";
+  if (!v) return "Ingresa tu correo o usuario.";
+  if (v.includes("@")) return CORREO.test(v) ? "" : "El correo no es válido. Revisa que esté completo, por ejemplo nombre@empresa.cl.";
+  return USUARIO.test(v) ? "" : "El usuario no es válido. Usa de 4 a 40 letras, números, puntos o guiones.";
 }
 
 type Props = {
-  /** Con datos de demostración (DATA_SOURCE=mock) llegan precargadas; con db no viaja ninguna clave al navegador. */
-  inicial: { correo: string; clave: string };
   onForgot: () => void;
   onShake: () => void;
   /** Se llama al enviar credenciales válidas (lanza una ráfaga de ondas en el banner). */
   onSubmit: () => void;
 };
 
-export function LoginForm({ inicial, onForgot, onShake, onSubmit }: Props) {
-  const [correo, setCorreo] = useState(inicial.correo);
-  const [clave, setClave] = useState(inicial.clave);
+export function LoginForm({ onForgot, onShake, onSubmit }: Props) {
+  const [correo, setCorreo] = useState("");
+  const [clave, setClave] = useState("");
   const [recordar, setRecordar] = useState(false);
   const [errores, setErrores] = useState<{ correo?: string; clave?: string }>({});
   const [alerta, setAlerta] = useState("");
@@ -73,9 +73,8 @@ export function LoginForm({ inicial, onForgot, onShake, onSubmit }: Props) {
           ref={correoRef}
           id="mail"
           name="mail"
-          label="Correo corporativo"
+          label="Correo o usuario"
           icon="user"
-          inputMode="email"
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
@@ -114,11 +113,6 @@ export function LoginForm({ inicial, onForgot, onShake, onSubmit }: Props) {
       </form>
 
       <p className="dl-help">¿Problemas para ingresar? Contacta al área de TI de Grupo DMC o a tu ejecutivo de cuenta.</p>
-      {inicial.correo && (
-        <p className="dl-demo-note">
-          Credenciales de demostración: <code>{inicial.correo}</code> / <code>{inicial.clave}</code>
-        </p>
-      )}
     </div>
   );
 }
