@@ -35,5 +35,10 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
     "vitest": "^5.1.1"
+  },
+  "overrides": {
+    "@azure/msal-node": "7.1.2",
+    "https-proxy-agent": "^7.0.6",
+    "http-proxy-agent": "^7.0.2"
   }
 }
