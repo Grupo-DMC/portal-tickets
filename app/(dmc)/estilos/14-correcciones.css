@@ -2,3 +2,16 @@
 
 /* Lista de adjuntos: el ícono no tenía tamaño y ocupaba 400 px. */
 .file>svg{width:16px;height:16px;flex:none}
+
+/* Portal de tienda: tarjetas y filas que en el prototipo son botones y aquí son enlaces
+   (para poder abrirlas en otra pestaña). Sin esta regla heredan el subrayado y el color de enlace. */
+a.lp-tk,a.lp-row,a.lp-mini,a.lp-rp-k,a.lp-k-go{text-decoration:none;color:inherit}
+a.lp-rp-k{display:grid}
+
+/* Portal de tienda, cuentas con más de una tienda: selector real de SUS tiendas. En el prototipo
+   esta barra era la de demostración (oscura, con todas las tiendas); aquí es una franja discreta. */
+.lp-tiendas{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 20px;background:var(--lilac-soft);border-bottom:1px solid var(--lilac-line);color:var(--ink);font-size:13px}
+.lp-tiendas b{font-weight:700}
+.lp-tiendas select{height:32px;min-width:200px;max-width:100%;border-radius:8px;border:1px solid var(--lilac-line);padding:0 10px;background:var(--paper);color:var(--ink);font:inherit;font-weight:600}
+.lp-tiendas select:focus-visible{outline:none;box-shadow:var(--ring)}
+@media (max-width:900px){.lp-tiendas{padding:8px 16px}.lp-tiendas select{flex:1}}

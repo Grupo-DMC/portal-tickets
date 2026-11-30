@@ -53,7 +53,7 @@ export function ShellLocal({ usuario, tienda, sinLeer, tiendas, elegida, sinTien
   return (
     <div className="lp-root">
       {tiendas && tiendas.length > 1 && (
-        <div className="lp-demo">
+        <div className="lp-tiendas">
           <span><b>Tus tiendas</b> · elige cuál ver</span>
           <label className="sr" htmlFor="lpTiendaSel">Tienda</label>
           <select id="lpTiendaSel" value={valor} onChange={(e) => cambiar(Number(e.target.value))}>
