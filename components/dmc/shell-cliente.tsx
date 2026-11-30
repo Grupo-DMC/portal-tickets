@@ -43,7 +43,7 @@ function useCelular() {
 
 export type DatosShellCliente = {
   usuario: { nombre: string; detalle: string };
-  empresa: { nombre: string; rut?: string };
+  empresa: { nombre: string; rut?: string; /** Ruta del logo de la empresa, si la base lo tiene. */ logo?: string };
   /** Tickets abiertos y número de tiendas que muestra el menú. */
   abiertos?: number;
   tiendas?: number;
@@ -92,7 +92,14 @@ export function ShellCliente({ usuario, empresa, abiertos, tiendas, children }: 
         </div>
         <p className="side-sys">Sistema de tickets, Portal cliente</p>
         <div className="side-cli" title="Cliente">
-          <span className="side-cli-av">{empresa.nombre[0]?.toUpperCase()}</span>
+          <span className="side-cli-av">
+            {empresa.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={empresa.logo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "inherit" }} />
+            ) : (
+              empresa.nombre[0]?.toUpperCase()
+            )}
+          </span>
           <span>
             <b>{empresa.nombre}</b>
             {empresa.rut && <small>RUT {empresa.rut}</small>}

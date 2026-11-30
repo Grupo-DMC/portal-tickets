@@ -186,7 +186,7 @@ export function Muestra() {
               <td className="c-id"><span className="tk-id">TKT-2026-0151</span><span className="tk-sm">22-11-2026 · 18:45</span></td>
               <td className="c-st"><PillEstado estado="en_visita" /></td>
               <td className="c-pr"><PuntoPrioridad prioridad="critica" /></td>
-              <td className="c-ti">Mall Plaza Vespucio</td>
+              <td className="c-ti">Tienda de ejemplo</td>
               <td className="c-tf"><span className="tk-tf"><i style={{ background: "#f47230" }} />No detecta etiquetas</span></td>
               <td className="c-ag"><span className="tk-age sla">2d 14h · SLA vencido</span></td>
               <td className="c-te"><span className="tk-tec"><Avatar nombre="Iván Reyes" />Iván Reyes</span></td>

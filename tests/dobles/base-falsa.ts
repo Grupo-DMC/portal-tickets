@@ -51,6 +51,8 @@ export interface Mundo {
   mensajes: FMensaje[];
   /** Si la tabla de soporte (sql/007) existe. */
   hayTablaSoporte: boolean;
+  /** Si la tabla de logos (sql/010) existe. */
+  hayTablaLogo: boolean;
   logos: Record<number, { mime: string; contenido: Buffer }>;
   contadorFolio: number;
 }
@@ -76,7 +78,12 @@ export class BaseFalsa implements Ejecutor {
   }
 
   private guardiaDeCliente(tag: string, texto: string, p: Params) {
-    const sinFiltro = ["ahora", "soporte.existe"];
+    // Estas no buscan por cliente: la hora, la existencia de una tabla y las inserciones que operan sobre
+    // un ticket que la misma transacción ya encontró con `escribir.bloquear` / `crear.sucursal`.
+    const sinFiltro = [
+      "ahora", "objeto.existe", "escribir.comentario", "escribir.evento", "escribir.confirmar", "escribir.reabrir",
+      "crear.folio", "crear.ticket", "crear.tipo", "crear.adjunto", "crear.evento",
+    ];
     if (sinFiltro.includes(tag)) return;
     if (!/(\bcliente_id|\bc\.id)\s*=\s*@cliente\b/.test(texto) || p.cliente === undefined) {
       throw new Error(`La consulta "${tag}" no filtra por el cliente de la sesión (@cliente).`);
@@ -162,8 +169,12 @@ export class BaseFalsa implements Ejecutor {
 
       // ── Portal de tienda ────────────────────────────────────────────────
       case "local.sucursales": return m.sucursales.filter((s) => vis.has(s.id) && s.activo).map((s) => ({ id: s.id, nombre: s.nombre }));
-      case "empresa.logo": { const l = m.logos[cliente]; return l ? [{ mime: l.mime, contenido: l.contenido }] : []; }
-      case "soporte.existe": return [{ existe: m.hayTablaSoporte ? 1 : 0 }];
+      case "objeto.existe": {
+        const existe = p.nombre === "tickets.soporte_mensaje" ? m.hayTablaSoporte : p.nombre === "tickets.cliente_logo" ? m.hayTablaLogo : false;
+        return [{ id: existe ? 12345 : null }];
+      }
+      case "logo.hay": return m.logos[cliente] ? [{ hay: 1 }] : [];
+      case "logo.leer": { const l = m.logos[cliente]; return l ? [{ mime: l.mime, contenido: l.contenido }] : []; }
       case "soporte.mensajes":
         return m.mensajes.filter((x) => vis.has(x.sucursal_id)).sort((a, b) => a.id - b.id)
           .map((x) => ({ id: x.id, origen: x.origen, autor_nombre: x.autor_nombre, texto: x.texto, creado_en: x.creado_en, autor_id: x.autor_cliente_id, leido_en: x.leido_en }));
@@ -240,7 +251,7 @@ export function crearMundo(): Mundo {
   const ahora = new Date(Date.UTC(2031, 2, 14, 10, 0, 0));
   const hace = (h: number) => new Date(ahora.getTime() - h * H);
   const ticket = (id: number, folio: string, sucursal_id: number, o: Partial<FTicket> = {}): FTicket => ({
-    id, folio, sucursal_id, serie: null, tipo: "FALSA_ALARMA", tipos: null, prioridad: "MEDIA", estado: "ASIGNADO", descripcion: `Falla de prueba ${folio}`,
+    id, folio, sucursal_id, serie: null, tipo: "FALSA_ALARMA", tipos: null, prioridad: "MEDIA", estado: "ASIGNADO", descripcion: `Falla de la antena ${folio}`,
     contacto_nombre: "Contacto Prueba", contacto_telefono: "912345678", tecnico: "Técnico Uno", creado_en: hace(30), actualizado_en: hace(2), asignado_en: hace(28),
     resuelto_en: null, cerrado_en: null, visita_en: null, solucion: null, anterior: null, autor: "Ana Oficina", perfil_autor: "CLIENTE_ADMIN", cerrado_por: null,
     desde: null, creado_por_cliente: 11, ...o,
@@ -300,6 +311,7 @@ export function crearMundo(): Mundo {
       { id: 2, sucursal_id: 201, origen: "SOPORTE_DMC", autor_cliente_id: null, autor_nombre: "Mesa de ayuda DMC", texto: "Hola B, mensaje privado", creado_en: hace(3), leido_en: null },
     ],
     hayTablaSoporte: true,
+    hayTablaLogo: true,
     logos: {},
     contadorFolio: 4,
   };

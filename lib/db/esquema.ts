@@ -23,7 +23,7 @@ export const OBJETOS_POR_ESQUEMA = {
     // tablas
     "equipo", "ticket_contador", "ticket", "ticket_tipo", "ticket_evento", "ticket_comentario", "ticket_adjunto",
     "cotizacion", "despacho", "credencial_local",
-    "usuario_perfil", "usuario_sucursal", "notificacion", "notificacion_lectura",
+    "usuario_perfil", "usuario_sucursal", "notificacion", "notificacion_lectura", "soporte_mensaje", "cliente_logo",
     // vistas
     "v_ticket", "v_ticket_comentario_cliente", "v_ticket_adjunto_cliente", "v_usuario_cliente",
     "v_estadistica_mes", "v_estadistica_tipo_falla", "v_estadistica_tienda",

@@ -19,8 +19,8 @@ const solicitudValida = {
 
 describe("entradaLogin", () => {
   it("normaliza el correo (recorta y pasa a minúsculas)", () => {
-    const r = validar(entradaLogin, { mail: "  V.Araya@PUMA.cl ", pass: "x", recordar: "on" }, "test");
-    expect(r).toEqual({ ok: true, datos: { mail: "v.araya@puma.cl", pass: "x", recordar: true } });
+    const r = validar(entradaLogin, { mail: "  V.Araya@cliente-a.test ", pass: "x", recordar: "on" }, "test");
+    expect(r).toEqual({ ok: true, datos: { mail: "v.araya@cliente-a.test", pass: "x", recordar: true } });
   });
 
   it("rechaza un correo inválido y lo reporta en el campo mail", () => {

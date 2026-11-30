@@ -53,7 +53,7 @@ export type Alcance = {
 export const equipoDe = (t: Ticket, tienda: Tienda | undefined): Equipo | null =>
   t.serie ? (tienda?.equipos.find((e) => e.serie === t.serie) ?? { serie: t.serie, modelo: "", ubic: "" }) : null;
 export const eqTxt = (e: Equipo | null) => (e ? [e.modelo, e.ubic].filter(Boolean).join(" · ") || e.serie : "Equipo no informado");
-/** "Mall Plaza Norte · Santiago Norte" o "Tienda de calle · Santiago Sur". */
+/** "Mall Ejemplo · Zona Norte" o "Tienda de calle · Zona Sur". */
 export const lugarDe = (tn: Tienda) =>
   [tn.mall && tn.mall !== tn.nombre ? tn.mall : tn.mall ? "" : "Tienda de calle", tn.zona].filter(Boolean).join(" · ");
 
