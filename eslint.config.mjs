@@ -21,7 +21,7 @@ const eslintConfig = defineConfig([
   },
   {
     // «Ingresar otra solicitud» es una navegación completa a propósito: reinicia el formulario.
-    files: ["app/(app)/tickets/nueva/nueva-form.tsx"],
+    files: ["app/(clasico)/(app)/tickets/nueva/nueva-form.tsx"],
     rules: { "@next/next/no-html-link-for-pages": "off" },
   },
   globalIgnores([".next/**", "out/**", "build/**", "coverage/**", "next-env.d.ts"]),

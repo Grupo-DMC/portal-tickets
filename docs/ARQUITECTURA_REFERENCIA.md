@@ -75,7 +75,7 @@ Los tipos de dominio viven en `lib/types.ts`; los nombres de archivo, dominio y 
 |---|---|
 | Sesión | `SESSION_SECRET` |
 | BD (conexión) | `DB_SERVER`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_ENCRYPT`, `DB_TRUST_SERVER_CERT` |
-| BD (esquemas) | `DB_SCHEMA`, `DB_SCHEMA_CLIENTES`, `DB_SCHEMA_SEGURIDAD` |
+| BD (esquemas) | ninguna en este portal: son fijos (`tickets`, `tecnico`, `clientes`, `seguridad`) |
 | BD (pool/tiempos) | `DB_POOL_MAX`, `DB_POOL_IDLE_MS`, `DB_CONNECT_TIMEOUT_MS`, `DB_REQUEST_TIMEOUT_MS` |
 | BD (migraciones) | `DB_MIGRATIONS_USER`, `DB_MIGRATIONS_PASSWORD` |
 | Diagnóstico | `HEALTHCHECK_TOKEN` |
@@ -93,9 +93,8 @@ Los tipos de dominio viven en `lib/types.ts`; los nombres de archivo, dominio y 
   `idleTimeoutMillis 30 s`, `connectionTimeout`/`requestTimeout` 15 s. Rechaza `DB_ENCRYPT=false` en producción,
   avisa si `DB_TRUST_SERVER_CERT=true` en producción y no admite `DB_TRUSTED_CONNECTION`.
 - **Esquemas** (`lib/db/esquema.ts`): ninguna consulta escribe el esquema; usan el proxy `T`
-  (`` `FROM ${T.visita}` `` → `tecnico.visita`). Tres grupos (`tecnico`, `clientes`, `seguridad`) configurables por
-  `DB_SCHEMA`, `DB_SCHEMA_CLIENTES`, `DB_SCHEMA_SEGURIDAD`. Todo objeto debe estar en la lista cerrada `OBJETOS`
-  (un test avisa si falta) y los nombres de esquema se validan con una regex de identificador.
+  (`` `FROM ${T.visita}` `` → `tecnico.visita`). En este portal los cuatro esquemas son fijos. Todo objeto debe
+  estar en la lista cerrada `OBJETOS_POR_ESQUEMA` (un test avisa si no existe en el script).
 - **Utilidades** (`lib/data/sql.ts`): `consulta`, `consultaCon` (parametrizada), `ejecutar`, `enTransaccion`
   (con `UPDLOCK` donde hace falta), `paramIds/subIds` (`IN` vía `OPENJSON`), `agrupar`, y formateadores de fecha
   **en SQL** (`CONVERT(... ,23/108/126)`) para no depender del huso del servidor. `bigint` llega como string → `num()`.

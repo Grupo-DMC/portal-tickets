@@ -5,8 +5,8 @@ import type { Tienda, Visita } from "@/lib/types";
 import { F_FECHA, F_HORA, consultaCon, num, sql } from "../sql";
 
 // Tiendas y visitas del cliente que atiende el portal. Columnas verificadas
-// contra el script de esquema de sys_tecnicos (clientes.sucursal, mall,
-// contacto, contacto_cargo; tecnico.visita, tecnico, catalogo_motivo).
+// contra el DDL de DMC_Core (clientes.sucursal, contacto, contacto_cargo;
+// tecnico.visita, tecnico, catalogo_motivo).
 
 interface FilaTienda {
   id: number | string;

@@ -2,7 +2,7 @@
 
 Portal web para que los clientes de DMC (retail: Falabella, Líder, Paris, Sodimac, Preunic, etc.) reporten y den seguimiento a fallas de sus equipos de protección electrónica de artículos (pórticos antihurto SD‑8088, SD‑601, SD‑602, RF4210 TX/RX), con control de SLA, historial por ticket, reportes y generación de actas en PDF.
 
-> **Estado actual:** prototipo funcional que replica el diseño "Plataforma Tickets DMC". La arquitectura sigue la de `sys_tecnicos` (ver [`docs/ARQUITECTURA_REFERENCIA.md`](docs/ARQUITECTURA_REFERENCIA.md)). Los datos salen de un adaptador elegido con `DATA_SOURCE`: `mock` (demostración en memoria) o `db` (SQL Server en **solo lectura**; hay dominios aún sin tabla, ver [`docs/DATOS_PENDIENTES.md`](docs/DATOS_PENDIENTES.md)). Ver [Roadmap](#roadmap--pendientes).
+> **Estado actual:** prototipo funcional que replica el diseño "Plataforma Tickets DMC". La arquitectura sigue la de `sys_tecnicos` (ver [`docs/ARQUITECTURA_REFERENCIA.md`](docs/ARQUITECTURA_REFERENCIA.md)). Los datos salen de un adaptador elegido con `DATA_SOURCE`: `mock` (demostración en memoria) o `db` (SQL Server `DMC_Core`; el portal todavía **solo lee** y no consulta `tickets`, ver [`docs/DATOS_PENDIENTES.md`](docs/DATOS_PENDIENTES.md)). Ver [Roadmap](#roadmap--pendientes).
 
 ---
 
@@ -72,9 +72,8 @@ La lista completa, con una descripción por variable, está en [`.env.example`](
 |---|---|---|
 | `DATA_SOURCE` | Producción | `mock` o `db`. Sin ella, en desarrollo se usa `mock`; en producción el servidor no arranca. |
 | `SESSION_SECRET` | Producción y `db` | Firma de la cookie de sesión (HMAC‑SHA256), mínimo 32 caracteres. `npm run secreto`. |
-| `DB_SERVER`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | `db` | Conexión a SQL Server. El login debe ser de **solo lectura**. |
+| `DB_SERVER`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | `db` | Conexión a SQL Server. La base es `DMC_Core` y el login `dmc_app_portal`. Esquemas fijos: `tickets`, `tecnico`, `clientes`, `seguridad`. |
 | `DB_PORT`, `DB_ENCRYPT`, `DB_TRUST_SERVER_CERT` | opcionales | Puerto (1433), TLS (true) y certificado. |
-| `DB_SCHEMA`, `DB_SCHEMA_CLIENTES`, `DB_SCHEMA_SEGURIDAD` | opcionales | Esquemas (`dmc` por defecto; en DMC_Core `tecnico`/`clientes`/`seguridad`). |
 | `DB_POOL_MAX`, `DB_POOL_IDLE_MS`, `DB_CONNECT_TIMEOUT_MS`, `DB_REQUEST_TIMEOUT_MS` | opcionales | Pool y tiempos. |
 | `PORTAL_CLIENTE_ID` | `db` | `clientes.cliente.id` del cliente que atiende el portal. |
 | `HEALTHCHECK_TOKEN` | opcional | Habilita `GET /api/salud` (con `Authorization: Bearer`). Sin ella la ruta responde 404. |
@@ -135,12 +134,11 @@ Prioridades: `Baja`, `Media`, `Alta`, `Crítica`.
 ```
 sys_tickets/
 ├── app/
-│   ├── (app)/                 # Grupo autenticado (layout con sidebar/topbar)
-│   │   ├── dashboard/  tickets/  tiendas/  equipos/  reportes/  configuracion/
-│   │   └── tickets/[id]/acta/route.ts   # PDF
-│   ├── login/                 # Pantalla pública de acceso
-│   ├── layout.tsx  page.tsx  globals.css
-├── components/                # UI compartida (charts, sidebar, topbar, tabla, toast…)
+│   ├── (clasico)/             # Pantallas anteriores, con su layout raíz y globals.css
+│   │   ├── (app)/             # Grupo autenticado: dashboard, tickets, tiendas, equipos, reportes, configuración
+│   │   └── (admin)/           # Panel de administración
+│   ├── (dmc)/                 # Sistema de Tickets: portal/, local/, mesa/, muestra/ y estilos/ propios
+│   ├── login/                 # Pantalla pública de acceso (layout.tsx reutiliza el de (clasico))
 ├── app/actions/              # Server Actions (auth, sucursal, tickets): autorizan → validan → persisten
 ├── app/api/salud/            # Healthcheck con token
 ├── lib/
@@ -179,7 +177,7 @@ sys_tickets/
 
 ## Modelo de datos
 
-Tipos en `lib/types.ts`; datos de demostración en `lib/data/mock/semilla.ts`; mapeo a la base en `lib/data/db/` (ver `docs/DATOS_PENDIENTES.md` para lo que aún no tiene tabla):
+Tipos en `lib/types.ts`; datos de demostración en `lib/data/mock/semilla.ts`; mapeo a la base en `lib/data/db/`. El esquema real de tickets está en [`sql/`](sql/README.md) y lo que falta, en [`docs/DATOS_PENDIENTES.md`](docs/DATOS_PENDIENTES.md):
 
 - **Ticket**: id `TKT-AAAA-NNNN`, tienda, equipo (serie), estado, prioridad, tipo/subtipo de falla, descripción, técnico, fechas, horas transcurridas, comentarios, línea de tiempo, valoración.
 - **Tienda**: id, nombre, comuna, contacto y lista de equipos.
@@ -212,7 +210,7 @@ git commit -m "chore: commit inicial"
 ## Roadmap / pendientes
 
 - [x] Capa de datos con adaptadores `mock` / `db` (solo lectura).
-- [ ] Confirmar tablas de tickets, equipos, cotizaciones, despachos y credenciales (`docs/DATOS_PENDIENTES.md`).
+- [ ] Consultar y escribir en el esquema `tickets` de `DMC_Core` (aplicado; ver `docs/DATOS_PENDIENTES.md`).
 - [ ] Usuarios de clientes en BD (rol y vínculo a cliente/sucursal) y alcance por tienda.
 - [ ] Habilitar escritura (tickets, comentarios, auditoría) cuando se decida.
 - [ ] Rate limiting de login persistente (Redis/BD).

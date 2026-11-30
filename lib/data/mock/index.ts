@@ -36,11 +36,13 @@ const enriquecer = (t: Ticket): TicketRow => {
 const usuarioDemo: Usuario = {
   id: CUENTA_DEMO.id, nombre: USUARIO.nombre, iniciales: USUARIO.iniciales, cargo: USUARIO.cargo, rol: USUARIO.rol,
   correo: USUARIO.correo, tel: USUARIO.tel, roles: ["CLIENTE_ADMIN"], activo: true,
+  tipo: "cliente", idReal: CUENTA_DEMO.id, clienteId: CUENTA_DEMO.clienteId, sucursales: [],
 };
 
 const adminDemo: Usuario = {
   id: CUENTA_DEMO_ADMIN.id, nombre: CUENTA_DEMO_ADMIN.nombre, iniciales: "AD", cargo: "Administración del portal", rol: "Administrador DMC",
   correo: CUENTA_DEMO_ADMIN.correo, tel: "", roles: ["ADMIN"], activo: true,
+  tipo: "dmc", idReal: CUENTA_DEMO_ADMIN.id, clienteId: null, sucursales: [],
 };
 
 // El hash se calcula una sola vez, al primer login (bcrypt tarda unas decenas de ms).

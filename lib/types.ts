@@ -58,6 +58,22 @@ export type Usuario = {
   tel: string;
   roles: RolPortal[];
   activo: boolean;
+  /** "dmc": seguridad.usuario (personal DMC). "cliente": seguridad.usuario_cliente. */
+  tipo: "dmc" | "cliente";
+  /**
+   * Id en su propia tabla. `id` es el que viaja en el token y, para las cuentas
+   * de cliente, lleva sumada BASE_ID_CLIENTE (los ids de ambas tablas chocan).
+   * Las escrituras (ticket_evento.usuario_cliente_id, etc.) usan este.
+   */
+  idReal: number;
+  /** clientes.cliente.id de la cuenta. null para el personal DMC. */
+  clienteId: number | null;
+  /**
+   * clientes.sucursal.id asignadas en tickets.usuario_perfil → usuario_sucursal.
+   * Vacío = todas las del cliente (CLIENTE_ADMIN) o ninguna (personal DMC).
+   * Para el encargado de tienda (CLIENTE_TIENDA) es su tienda.
+   */
+  sucursales: number[];
 };
 
 /** Lo que necesita el login: el usuario más su hash y la versión de sesión. */

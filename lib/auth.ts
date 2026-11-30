@@ -154,12 +154,37 @@ export async function exigirSesion(): Promise<Sesion> {
  */
 export async function exigirAdmin(permiso = "admin.ver"): Promise<Sesion> {
   const sesion = await exigirSesion();
-  if (!tiene(sesion.permisos, permiso)) redirect("/dashboard");
+  if (!tiene(sesion.permisos, permiso)) redirect(inicioDe(sesion.usuario));
   return sesion;
 }
 
-/** Adónde entra una cuenta al iniciar sesión: el personal de DMC al panel, el cliente a su portal. */
-export const inicioDe = (permisos: readonly string[]) => (tiene(permisos, "admin.ver") ? "/admin" : "/dashboard");
+/** Sesión de una cuenta de cliente, con su empresa ya resuelta. */
+export interface SesionCliente extends Sesion {
+  clienteId: number;
+}
+
+/**
+ * Para el portal del cliente (/portal): exige una cuenta de cliente que NO sea
+ * encargado de tienda. Personal DMC y encargados van a su propio inicio.
+ * Como exigirAdmin, se llama en cada página y en cada acción, no solo en el layout.
+ */
+export async function exigirCliente(): Promise<SesionCliente> {
+  const sesion = await exigirSesion();
+  const { usuario } = sesion;
+  if (usuario.tipo !== "cliente" || usuario.clienteId === null || usuario.roles.includes("CLIENTE_TIENDA")) {
+    redirect(inicioDe(usuario));
+  }
+  return { ...sesion, clienteId: usuario.clienteId };
+}
+
+/**
+ * Adónde entra cada cuenta: el personal de DMC a la mesa de ayuda, el encargado
+ * de tienda al portal del local y el resto de las cuentas de cliente a su portal.
+ */
+export function inicioDe(usuario: Pick<Usuario, "tipo" | "roles">): string {
+  if (usuario.tipo === "dmc") return "/mesa";
+  return usuario.roles.includes("CLIENTE_TIENDA") ? "/local" : "/portal";
+}
 
 /** La cuenta de demostración, o null si los datos no son de demostración. */
 export function cuentaDemo(): { correo: string; nombre: string; clave: string } | null {

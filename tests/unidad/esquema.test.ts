@@ -1,79 +1,41 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OBJETOS, T, calificado, esquema, grupoDe, type Objeto } from "@/lib/db/esquema";
+import { readFileSync, readdirSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { ESQUEMAS, OBJETOS, OBJETOS_POR_ESQUEMA, T, calificado, grupoDe, type Objeto } from "@/lib/db/esquema";
 
-beforeEach(() => {
-  vi.stubEnv("DB_SCHEMA", "");
-  vi.stubEnv("DB_SCHEMA_CLIENTES", "");
-  vi.stubEnv("DB_SCHEMA_SEGURIDAD", "");
-});
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
+// Todos los scripts de /sql (001 crea el esquema; 003 en adelante agregan objetos).
+const carpeta = new URL("../../sql/", import.meta.url);
+const script = readdirSync(carpeta).filter((f) => /^\d{3}_.*\.sql$/.test(f)).sort()
+  .map((f) => readFileSync(new URL(f, carpeta), "utf8")).join("\n");
 
-describe("esquema por defecto", () => {
-  it("usa dmc para todos los grupos cuando no hay variables", () => {
-    expect(esquema()).toBe("dmc");
-    expect(esquema("tecnico")).toBe("dmc");
-    expect(esquema("clientes")).toBe("dmc");
-    expect(esquema("seguridad")).toBe("dmc");
+describe("esquemas fijos de DMC_Core", () => {
+  it("son tickets, tecnico, clientes y seguridad", () => {
+    expect([...ESQUEMAS].sort()).toEqual(["clientes", "seguridad", "tecnico", "tickets"]);
   });
 
-  it("T.sucursal usa dmc por defecto", () => {
-    expect(T.sucursal).toBe("dmc.sucursal");
-    expect(T.usuario).toBe("dmc.usuario");
-    expect(T.visita).toBe("dmc.visita");
-  });
-});
-
-describe("esquemas por grupo", () => {
-  it("cada grupo va a su esquema (sucursal->clientes, usuario->seguridad, visita->tecnico)", () => {
-    vi.stubEnv("DB_SCHEMA", "tecnico");
-    vi.stubEnv("DB_SCHEMA_CLIENTES", "clientes");
-    vi.stubEnv("DB_SCHEMA_SEGURIDAD", "seguridad");
+  it("cada objeto va a su esquema", () => {
     expect(T.sucursal).toBe("clientes.sucursal");
     expect(T.usuario).toBe("seguridad.usuario");
-    expect(T.usuario_rol).toBe("seguridad.usuario_rol");
+    expect(T.usuario_cliente).toBe("seguridad.usuario_cliente");
     expect(T.visita).toBe("tecnico.visita");
-    expect(T.tecnico).toBe("tecnico.tecnico");
+    expect(T.ticket).toBe("tickets.ticket");
+    expect(grupoDe("usuario_perfil")).toBe("tickets");
   });
 
-  it("los grupos sin variable propia caen en DB_SCHEMA", () => {
-    vi.stubEnv("DB_SCHEMA", "otro");
-    expect(T.sucursal).toBe("otro.sucursal");
-    expect(T.usuario).toBe("otro.usuario");
+  it("las variables DB_SCHEMA* ya no cambian nada", () => {
+    process.env.DB_SCHEMA = "dmc";
+    try {
+      expect(T.sucursal).toBe("clientes.sucursal");
+    } finally {
+      delete process.env.DB_SCHEMA;
+    }
   });
 
-  it("T se resuelve en cada acceso, no al importar", () => {
-    expect(T.sucursal).toBe("dmc.sucursal");
-    vi.stubEnv("DB_SCHEMA_CLIENTES", "clientes");
-    expect(T.sucursal).toBe("clientes.sucursal");
+  it("no hay nombres repetidos entre esquemas", () => {
+    expect(new Set(OBJETOS).size).toBe(OBJETOS.length);
   });
 
-  it("clasifica cada objeto en su grupo", () => {
-    expect(grupoDe("sucursal")).toBe("clientes");
-    expect(grupoDe("usuario_rol")).toBe("seguridad");
-    expect(grupoDe("visita")).toBe("tecnico");
-  });
-
-  it("calificado funciona para todos los objetos conocidos", () => {
-    for (const o of OBJETOS) expect(calificado(o)).toBe(`dmc.${o}`);
-  });
-});
-
-describe("validación", () => {
-  it.each(["mi.esquema", "mi esquema", "1abc", "a;drop", "a-b", "a'b"])("rechaza el nombre de esquema inválido %j", (valor) => {
-    vi.stubEnv("DB_SCHEMA", valor);
-    expect(() => esquema()).toThrow(/no es un nombre de esquema válido/);
-  });
-
-  it("rechaza un esquema inválido en DB_SCHEMA_CLIENTES y nombra la variable", () => {
-    vi.stubEnv("DB_SCHEMA_CLIENTES", "con.punto");
-    expect(() => esquema("clientes")).toThrow(/DB_SCHEMA_CLIENTES/);
-  });
-
-  it("T.sucursal lanza con un esquema inválido", () => {
-    vi.stubEnv("DB_SCHEMA_CLIENTES", "con espacio");
-    expect(() => T.sucursal).toThrow(/esquema válido/);
+  it.each([...OBJETOS_POR_ESQUEMA.tickets])("tickets.%s existe en los scripts del esquema", (objeto) => {
+    expect(script).toMatch(new RegExp(`CREATE (TABLE|OR ALTER VIEW|OR ALTER PROCEDURE) tickets\\.${objeto}\\b`));
   });
 
   it("un objeto desconocido lanza", () => {

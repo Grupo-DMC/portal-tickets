@@ -1,0 +1,4 @@
+/* Correcciones a fallos del prototipo. Cada regla dice qué arregla. */
+
+/* Lista de adjuntos: el ícono no tenía tamaño y ocupaba 400 px. */
+.file>svg{width:16px;height:16px;flex:none}

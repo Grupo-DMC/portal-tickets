@@ -1,96 +1,63 @@
-// Esquema de SQL Server donde viven los objetos que lee el portal.
+// Esquemas de DMC_Core donde viven los objetos que usa el portal. Son fijos.
 //
-// Ninguna consulta escribe el nombre del esquema: arma el nombre de cada tabla
+// Ninguna consulta escribe el nombre del esquema: arma el nombre de cada objeto
 // con `T`:
 //
 //     `SELECT id FROM ${T.sucursal} WHERE …`   →  FROM clientes.sucursal
 //
-// Mismo mecanismo que sys_tecnicos (lib/db/esquema.ts): cambiar de esquema
-// (dmc → tecnico/clientes/seguridad) se resuelve acá y no con buscar y reemplazar.
-//
-// Variables de entorno (todas opcionales):
-//
-//   DB_SCHEMA            Esquema de las tablas del grupo `tecnico` (visitas,
-//                        problemas, vistas). Por defecto `dmc`, el de
-//                        DMC_Contingencia. En DMC_Core es `tecnico`.
-//   DB_SCHEMA_CLIENTES   Esquema de cliente, marca, sucursal, mall, contacto…
-//                        Si falta, usa DB_SCHEMA. En DMC_Core es `clientes`.
-//   DB_SCHEMA_SEGURIDAD  Esquema de usuario, usuario_rol, rol… Si falta, usa
-//                        DB_SCHEMA. En DMC_Core es `seguridad`.
+// La lista sale de lo aplicado en DMC_Core: tecnico, clientes y seguridad
+// (ddl_dmc_core.sql y extras.sql) y tickets (sql/001_tickets_esquema.sql).
+// Un objeto nuevo se agrega aquí cuando exista en la base.
 //
 // Este módulo no importa nada de Next ni `server-only` a propósito: lo pueden
 // usar tests y scripts de consola.
-//
-// OBJETOS lista SOLO lo que el portal lee y que está confirmado en el script
-// del esquema de sys_tecnicos. Un objeto nuevo se agrega aquí cuando se
-// confirme (ver docs/DATOS_PENDIENTES.md).
 
-export type GrupoEsquema = "tecnico" | "clientes" | "seguridad";
+export const OBJETOS_POR_ESQUEMA = {
+  clientes: ["cliente", "marca", "sucursal", "mall", "contacto", "contacto_cargo"],
+  seguridad: ["usuario", "usuario_rol", "rol", "rol_permiso", "usuario_foto", "usuario_cliente"],
+  tecnico: ["tecnico", "visita", "visita_ejecucion", "catalogo_motivo", "schema_version"],
+  // tickets.schema_version no se lista: su nombre choca con el de tecnico.
+  tickets: [
+    // catálogos
+    "catalogo_estado", "catalogo_prioridad", "catalogo_tipo_falla", "catalogo_subcategoria", "catalogo_modelo_equipo",
+    // tablas
+    "equipo", "ticket_contador", "ticket", "ticket_tipo", "ticket_evento", "ticket_comentario", "ticket_adjunto",
+    "cotizacion", "despacho", "credencial_local",
+    "usuario_perfil", "usuario_sucursal", "notificacion", "notificacion_lectura",
+    // vistas
+    "v_ticket", "v_ticket_comentario_cliente", "v_ticket_adjunto_cliente", "v_usuario_cliente",
+    "v_estadistica_mes", "v_estadistica_tipo_falla", "v_estadistica_tienda",
+    // procedimientos
+    "sp_siguiente_folio_ticket",
+  ],
+} as const;
 
-const ESQUEMA_POR_DEFECTO = "dmc";
+export type GrupoEsquema = keyof typeof OBJETOS_POR_ESQUEMA;
+export type Objeto = (typeof OBJETOS_POR_ESQUEMA)[GrupoEsquema][number];
 
-/** Todo nombre de esquema entra en el texto SQL: solo un identificador simple. */
-const IDENTIFICADOR = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+export const ESQUEMAS = Object.keys(OBJETOS_POR_ESQUEMA) as GrupoEsquema[];
+export const OBJETOS: Objeto[] = ESQUEMAS.flatMap((g) => [...OBJETOS_POR_ESQUEMA[g]]);
 
-/** Cuentas y roles: el esquema `seguridad` de DMC_Core. */
-export const GRUPO_SEGURIDAD = ["usuario", "usuario_rol", "rol", "rol_permiso"] as const;
+const GRUPO_DE: ReadonlyMap<string, GrupoEsquema> = new Map(
+  ESQUEMAS.flatMap((g) => OBJETOS_POR_ESQUEMA[g].map((o) => [o, g] as const)),
+);
 
-/** Clientes y sus locales: el esquema `clientes` de DMC_Core. */
-export const GRUPO_CLIENTES = ["cliente", "marca", "sucursal", "mall", "contacto", "contacto_cargo"] as const;
-
-export const OBJETOS = [
-  // clientes
-  "cliente", "marca", "sucursal", "mall", "contacto", "contacto_cargo",
-  // seguridad
-  "usuario", "usuario_rol", "rol", "rol_permiso",
-  // tecnico
-  "tecnico", "visita", "catalogo_motivo", "schema_version",
-] as const;
-
-export type Objeto = (typeof OBJETOS)[number];
-
-const CONOCIDOS: ReadonlySet<string> = new Set(OBJETOS);
-const DEL_GRUPO_CLIENTES: ReadonlySet<string> = new Set(GRUPO_CLIENTES);
-const DEL_GRUPO_SEGURIDAD: ReadonlySet<string> = new Set(GRUPO_SEGURIDAD);
-
-function leer(nombre: string): string | undefined {
-  const valor = process.env[nombre]?.trim();
-  return valor ? valor : undefined;
-}
-
-function validar(variable: string, valor: string): string {
-  if (!IDENTIFICADOR.test(valor)) {
-    throw new Error(`${variable}="${valor}" no es un nombre de esquema válido: usa letras, números y guion bajo, sin espacios ni puntos.`);
-  }
-  return valor;
-}
-
-/** El esquema de un grupo de tablas, según el entorno. */
-export function esquema(grupo: GrupoEsquema = "tecnico"): string {
-  const base = validar("DB_SCHEMA", leer("DB_SCHEMA") ?? ESQUEMA_POR_DEFECTO);
-  if (grupo === "tecnico") return base;
-  const variable = grupo === "clientes" ? "DB_SCHEMA_CLIENTES" : "DB_SCHEMA_SEGURIDAD";
-  const propio = leer(variable);
-  return propio ? validar(variable, propio) : base;
-}
-
-/** El grupo al que pertenece un objeto. */
+/** El esquema al que pertenece un objeto. Lanza si el objeto no está en la lista. */
 export function grupoDe(objeto: string): GrupoEsquema {
-  if (DEL_GRUPO_SEGURIDAD.has(objeto)) return "seguridad";
-  return DEL_GRUPO_CLIENTES.has(objeto) ? "clientes" : "tecnico";
+  const grupo = GRUPO_DE.get(objeto);
+  if (!grupo) {
+    throw new Error(`"${objeto}" no es un objeto conocido del esquema; agrégalo a OBJETOS_POR_ESQUEMA en lib/db/esquema.ts.`);
+  }
+  return grupo;
 }
 
 /** `esquema.objeto`, listo para ir en el texto de una consulta. */
 export function calificado(objeto: Objeto): string {
-  if (!CONOCIDOS.has(objeto)) {
-    throw new Error(`"${String(objeto)}" no es un objeto conocido del esquema; agrégalo a OBJETOS en lib/db/esquema.ts.`);
-  }
-  return `${esquema(grupoDe(objeto))}.${objeto}`;
+  return `${grupoDe(objeto)}.${objeto}`;
 }
 
 /**
- * Nombres calificados con el esquema vigente. Se resuelve en cada acceso, no al
- * importar, así que un cambio de entorno (los tests lo hacen) se respeta.
+ * Nombres calificados.
  *
  *   `FROM ${T.sucursal}`
  */

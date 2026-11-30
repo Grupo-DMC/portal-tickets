@@ -6,6 +6,8 @@
 
 export const CUENTA_DEMO = {
   id: 1,
+  /** Empresa de la cuenta (clientes.cliente.id en la demostración). */
+  clienteId: 1,
   correo: "v.araya@puma.cl",
   nombre: "Sofia Ayala",
   password: "dmc2026",

@@ -29,6 +29,8 @@ const fila = (roles: string | null, extra: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   consultaConMock.mockReset();
+  // Sin fila preparada, una consulta no devuelve nada (p. ej. la búsqueda en usuario_cliente).
+  consultaConMock.mockResolvedValue([]);
   consultaMock.mockReset();
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -147,6 +149,24 @@ describe("leerCredencialPorCorreo", () => {
     const c = await leerCredencialPorCorreo("persona@dmc.test");
     expect(c?.usuario.nombre).toBe("persona@dmc.test");
     expect(c?.usuario.tel).toBe("");
+  });
+
+  it("una cuenta de cliente con perfil entra con su empresa, id real y tiendas", async () => {
+    consultaConMock.mockResolvedValueOnce([]).mockResolvedValueOnce([{
+      id: "7", cliente_id: "3", email: "ops@cliente.test", password_hash: "$2b$10$x", nombre: "Olga Paz", activo: true,
+      sesion_version: 2, perfil: "CLIENTE_OPERACIONES", cargo: "Operaciones", telefono: null, sucursales: "11,12",
+    }]);
+    const c = await leerCredencialPorCorreo("ops@cliente.test");
+    expect(c?.usuario).toMatchObject({ tipo: "cliente", idReal: 7, clienteId: 3, sucursales: [11, 12], roles: ["CLIENTE_OPERACIONES"] });
+    expect(c!.usuario.id).toBeGreaterThan(1_000_000_000_000);
+  });
+
+  it("un encargado de tienda sin tienda asignada no entra", async () => {
+    consultaConMock.mockResolvedValueOnce([]).mockResolvedValueOnce([{
+      id: "8", cliente_id: "3", email: "t@cliente.test", password_hash: "$2b$10$x", nombre: "T", activo: true,
+      sesion_version: 0, perfil: "CLIENTE_TIENDA", cargo: null, telefono: null, sucursales: null,
+    }]);
+    expect(await leerCredencialPorCorreo("t@cliente.test")).toBeNull();
   });
 
   it("consulta por parámetro: el correo no se interpola en el texto SQL", async () => {

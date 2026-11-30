@@ -100,7 +100,7 @@ describe("GET /api/salud: modo db", () => {
     expect(r.status).toBe(200);
     const cuerpo = await r.json();
     expect(cuerpo).toMatchObject({ ok: true, fuente: "db", modo: "solo-lectura", sesionFirmada: true });
-    expect(cuerpo.esquema).toEqual({ tecnico: "dmc", clientes: "dmc", seguridad: "dmc" });
+    expect(cuerpo.esquemas).toEqual(["clientes", "seguridad", "tecnico", "tickets"]);
     expect(cuerpo.pendientes).toContain("tickets");
     expect(consulta).toHaveBeenCalledWith("SELECT 1 AS conexion");
   });

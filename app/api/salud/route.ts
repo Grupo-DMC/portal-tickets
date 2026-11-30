@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { DOMINIOS_PENDIENTES } from "@/lib/data/pendientes";
 import { describirDestinoSql } from "@/lib/db/config";
 import { getPool } from "@/lib/db/pool";
-import { esquema as esquemaVigente } from "@/lib/db/esquema";
+import { ESQUEMAS } from "@/lib/db/esquema";
 import { enProduccion, env, fuenteDatos, problemasDeEntorno } from "@/lib/env";
 import { log } from "@/lib/log";
 
@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
       destino: describirDestinoSql(),
       latenciaMs: Date.now() - inicio,
       sesionFirmada: Boolean(env("SESSION_SECRET")),
-      esquema: { tecnico: esquemaVigente("tecnico"), clientes: esquemaVigente("clientes"), seguridad: esquemaVigente("seguridad") },
+      esquemas: ESQUEMAS,
       pendientes: DOMINIOS_PENDIENTES,
     });
   } catch (err) {

@@ -3,7 +3,7 @@ import { exigirSoloLectura } from "@/lib/data/sql";
 
 describe("exigirSoloLectura: lo que acepta", () => {
   it.each([
-    ["SELECT simple", "SELECT id, nombre FROM dmc.sucursal WHERE id = @id"],
+    ["SELECT simple", "SELECT id, nombre FROM clientes.sucursal WHERE id = @id"],
     ["SELECT en minúsculas con espacios iniciales", "   select 1"],
     ["SELECT terminado en punto y coma", "SELECT 1;"],
     ["WITH ... SELECT", "WITH x AS (SELECT 1 AS a) SELECT a FROM x"],
@@ -36,7 +36,7 @@ describe("exigirSoloLectura: lo que rechaza", () => {
   });
 
   it("rechaza NEXT VALUE FOR (consume una secuencia)", () => {
-    expect(() => exigirSoloLectura("SELECT NEXT VALUE FOR dmc.seq")).toThrow(/NEXT VALUE FOR/i);
+    expect(() => exigirSoloLectura("SELECT NEXT VALUE FOR tecnico.seq")).toThrow(/NEXT VALUE FOR/i);
   });
 
   it("rechaza múltiples sentencias separadas por ;", () => {

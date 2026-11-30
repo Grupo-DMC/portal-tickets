@@ -16,7 +16,6 @@ vi.mock("next/navigation", () => ({
 import { exigirAdmin, inicioDe } from "@/lib/auth";
 import { CUENTA_DEMO, CUENTA_DEMO_ADMIN } from "@/lib/data/mock/cuenta";
 import { repoMock } from "@/lib/data/mock";
-import { permisosDeRoles } from "@/lib/permisos";
 import { firmarToken } from "@/lib/session";
 
 beforeEach(() => {
@@ -33,8 +32,8 @@ describe("exigirAdmin", () => {
 
   it("un cliente con sesión válida NO entra: vuelve a su portal", async () => {
     cookieSesion = await firmarToken(CUENTA_DEMO.id, 0, false);
-    await expect(exigirAdmin()).rejects.toThrow("NEXT_REDIRECT:/dashboard");
-    await expect(exigirAdmin("admin.usuarios")).rejects.toThrow("NEXT_REDIRECT:/dashboard");
+    await expect(exigirAdmin()).rejects.toThrow("NEXT_REDIRECT:/portal");
+    await expect(exigirAdmin("admin.usuarios")).rejects.toThrow("NEXT_REDIRECT:/portal");
   });
 
   it("el administrador entra al panel y a la pantalla de usuarios", async () => {
@@ -46,11 +45,12 @@ describe("exigirAdmin", () => {
 });
 
 describe("inicioDe", () => {
-  it("el personal con acceso al panel empieza en /admin; el cliente en su dashboard", () => {
-    expect(inicioDe(permisosDeRoles(["ADMIN"]))).toBe("/admin");
-    expect(inicioDe(permisosDeRoles(["COORDINADOR"]))).toBe("/admin");
-    expect(inicioDe(permisosDeRoles(["CLIENTE_ADMIN"]))).toBe("/dashboard");
-    expect(inicioDe([])).toBe("/dashboard");
+  it("personal DMC a /mesa, encargado a /local y el resto de los clientes a /portal", () => {
+    expect(inicioDe({ tipo: "dmc", roles: ["ADMIN"] })).toBe("/mesa");
+    expect(inicioDe({ tipo: "dmc", roles: ["COORDINADOR"] })).toBe("/mesa");
+    expect(inicioDe({ tipo: "cliente", roles: ["CLIENTE_ADMIN"] })).toBe("/portal");
+    expect(inicioDe({ tipo: "cliente", roles: ["CLIENTE_OPERACIONES"] })).toBe("/portal");
+    expect(inicioDe({ tipo: "cliente", roles: ["CLIENTE_TIENDA"] })).toBe("/local");
   });
 });
 

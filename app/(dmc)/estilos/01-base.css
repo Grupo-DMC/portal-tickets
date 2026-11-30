@@ -1,0 +1,94 @@
+/* Extraído de docs/prototipo/sistema-tickets.html. No reutiliza estilos del resto de la app. */
+:root{
+  --purple:#6A1F7E;--purple-hover:#5A176C;--purple-deep:#2A0A36;--lilac:#C39BD3;--lilac-soft:#F3EAF7;--lilac-line:#E7D7EE;
+  --paper:#fff;--canvas:#F6F3F8;--ink:#231A29;--muted:#6B6272;--line:#E4DCE9;--track:#EDE7F1;--grey:#8E8696;
+  --amber:#9A5B00;--amber-soft:#FFF3DC;--amber-bar:#E9A23B;--red:#B3261E;--red-soft:#FCEBEA;--green:#1B7A4E;--green-soft:#E5F4EC;
+  --blue:#1F5FAD;--blue-soft:#E7EFF9;--ring:0 0 0 3px rgba(106,31,126,.22);
+  --f-title:var(--font-outfit),system-ui,sans-serif;--f-text:var(--font-figtree),system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--f-text);font-size:14px;color:var(--ink);background:var(--canvas);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--purple)}
+:focus-visible{outline:none;box-shadow:var(--ring);border-radius:8px}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ---------- Botones y formularios compartidos ---------- */
+.btn-pri,.btn-out,.btn-danger{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:10px;font-weight:600;border:1px solid transparent;white-space:nowrap;transition:background .15s,border-color .15s}
+.btn-pri{background:var(--purple);color:#fff}
+.btn-pri:hover{background:var(--purple-hover)}
+.btn-out{background:var(--paper);border-color:var(--line)}
+.btn-out:hover{border-color:var(--lilac)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-pri.sm,.btn-out.sm,.btn-danger.sm{height:32px;padding:0 12px;font-size:13px;border-radius:8px}
+.btn-pri svg,.btn-out svg{width:16px;height:16px}
+.ibtn{width:40px;height:40px;display:inline-grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:var(--paper);position:relative;flex:none}
+.ibtn:hover{border-color:var(--lilac)}
+.ibtn svg{width:18px;height:18px}
+.btn-out,.btn-pri{text-decoration:none}
+.lnk{background:none;border:0;padding:0;color:var(--purple);font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.lnk:hover{text-decoration:underline}
+.lnk svg{width:14px;height:14px}
+.input{width:100%;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);transition:border-color .15s}
+textarea.input{height:auto;min-height:96px;padding:10px 12px;resize:vertical;line-height:1.45}
+.input:focus{outline:none;border-color:var(--purple);box-shadow:var(--ring)}
+.input.bad{border-color:var(--red)}
+.fr{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.fr>label,.fr>.lbl{font-weight:600;font-size:13px}
+.fr .hint{font-size:12px;color:var(--muted)}
+.msg{font-size:12px;color:var(--red);min-height:0}
+.msg:empty{display:none}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.tel{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:10px;background:var(--paper);overflow:hidden}
+.tel:focus-within{border-color:var(--purple);box-shadow:var(--ring)}
+.tel.bad{border-color:var(--red)}
+.tel span{display:grid;place-items:center;padding:0 10px;background:var(--canvas);border-right:1px solid var(--line);color:var(--muted);font-weight:600}
+.tel input{border:0;flex:1;min-width:0;height:40px;padding:0 12px;background:transparent}
+.tel input:focus{outline:none}
+
+/* Formulario de nueva solicitud: grilla pareja */
+#nsForm .sec{margin-bottom:26px}
+#nsForm .fr{margin-bottom:14px}
+#nsForm .sec-h{margin-bottom:16px}
+.mot-opts.ns-tipos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ns-tipos .mot-opt{height:42px;border-radius:10px;justify-content:flex-start;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ns-tipos .mot-opt[aria-pressed="true"]{background:var(--lilac-soft);border-color:var(--purple);color:var(--purple);font-weight:600;box-shadow:inset 0 0 0 1px var(--purple)}
+.ns-tipos .mot-opt .pp{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:5px;background:var(--purple);color:#fff}
+.ns-tipos .mot-opt:last-child:nth-child(odd){grid-column:1/-1}
+/* Chips de selección y segmentado */
+.mot-opts{display:flex;flex-wrap:wrap;gap:8px}
+.mot-opt{height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--paper);font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:7px}
+.mot-opt i{width:8px;height:8px;border-radius:50%;flex:none}
+.mot-opt:hover{border-color:var(--lilac)}
+.mot-opt[aria-checked="true"]{background:var(--lilac-soft);border-color:var(--purple);color:var(--purple);font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--track);border-radius:10px;padding:3px;gap:3px}
+.seg button{height:34px;border:0;border-radius:8px;background:transparent;font-weight:600;font-size:13px;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.seg button i{width:7px;height:7px;border-radius:50%}
+.seg button[aria-checked="true"]{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(35,26,41,.12)}
+
+/* Pestañas */
+.us-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.us-tabs::-webkit-scrollbar{display:none}
+.us-tabs button{height:32px;padding:0 12px;border-radius:8px;border:0;background:transparent;font-weight:600;font-size:13px;color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.us-tabs button:hover{background:var(--track);color:var(--ink)}
+.us-tabs button[aria-selected="true"]{background:var(--ink);color:#fff}
+.us-tabs b{font-weight:600;font-size:11px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--track);color:var(--muted);display:inline-grid;place-items:center}
+.us-tabs button[aria-selected="true"] b{background:rgba(255,255,255,.2);color:#fff}
+.us-tabs b.red{background:var(--red-soft);color:var(--red)}
+
+/* Indicadores de estado */
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.st-ingresado{background:var(--amber-soft);color:var(--amber)}
+.st-asignado{background:var(--lilac-soft);color:var(--purple)}
+.st-en_visita{background:var(--blue-soft);color:var(--blue)}
+.st-resuelto{background:var(--green-soft);color:var(--green)}
+.st-cerrado{background:var(--track);color:var(--muted)}
+.flag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:.02em;text-transform:uppercase}
+.flag.test{background:#FFF0C2;color:#7A5200;border:1px dashed #D9A400}
+.flag.red{background:var(--red-soft);color:var(--red)}
+.prio{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.prio i{width:8px;height:8px;border-radius:50%}
