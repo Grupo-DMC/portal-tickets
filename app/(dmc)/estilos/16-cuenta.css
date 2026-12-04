@@ -1,0 +1,8 @@
+/* Ajustes propios sobre los estilos del prototipo. */
+
+/* Mi cuenta: nombres, correos y empresas largos no desbordan la tarjeta. */
+.cu-who h2>span:first-child,.cu-who p,.cu-meta dd,.cu-ses small{overflow-wrap:anywhere}
+.cu-meta dd small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.cu-foto[aria-busy="true"] .btn-out,.cu-pic:has(input:disabled) .cu-cam{opacity:.6;cursor:progress}
+.cu-who .msg{margin-top:8px}
+.cu-err{margin:0 0 12px}

@@ -60,7 +60,7 @@ export async function comentarLocalAction(folio: string, texto: string): Promise
   if (limpio.length > 1000) return { ok: false, aviso: "El mensaje supera los 1.000 caracteres.", error: "Máximo 1.000 caracteres." };
   if (estadoOf(c.ticket, c.datos.ahora) === "cerrado") return { ok: false, aviso: "El reporte está cerrado." };
   try {
-    await comentarEnBd(c.alcance, folio, ocultarClaves(limpio));
+    await comentarEnBd(c.alcance, folio, ocultarClaves(limpio), "tienda");
   } catch (err) { return fallo("local.comentar", err); }
   revalidatePath(`/local/reportes/${folio}`);
   return { ok: true, aviso: "Mensaje enviado" };
@@ -72,7 +72,7 @@ export async function confirmarLocalAction(folio: string): Promise<ResultadoLoca
   if (!c) return NO_EXISTE;
   if (estadoOf(c.ticket, c.datos.ahora) !== "resuelto") return { ok: false, aviso: "Solo se confirma un reporte resuelto." };
   try {
-    await confirmarEnBd(c.alcance, folio);
+    await confirmarEnBd(c.alcance, folio, "tienda");
   } catch (err) { return fallo("local.confirmar", err); }
   revalidatePath("/local", "layout");
   return { ok: true, aviso: "Gracias. El reporte quedó cerrado." };

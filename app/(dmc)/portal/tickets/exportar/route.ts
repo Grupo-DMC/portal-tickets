@@ -3,14 +3,14 @@ import { CABECERA_TICKETS, csv, filasTickets, slug } from "@/lib/dmc/exportar";
 import { iso, plural } from "@/lib/dmc/formato";
 import { aplicar, leerFiltros } from "@/lib/dmc/lista";
 import { contexto } from "@/lib/dmc/portal";
-import { datosPortal } from "@/lib/dmc/servidor/datos";
+import { datosPortalVista } from "@/lib/dmc/servidor/datos";
 import { generarPdf, respuestaCsv, respuestaPdf } from "@/lib/dmc/servidor/pdf";
 
 // GET /portal/tickets/exportar?formato=csv|pdf&<filtros de la lista>[&ids=TKT-…,TKT-…]
 // Exporta lo que se ve (mismos filtros, sin paginar) o lo seleccionado. Solo
 // tickets de la empresa de la sesión: un id ajeno en `ids` simplemente no existe.
 export async function GET(req: Request) {
-  const { datos } = await datosPortal();
+  const { datos } = await datosPortalVista();
   const url = new URL(req.url);
   const c = contexto(datos);
   const ids = (url.searchParams.get("ids") ?? "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 5000);

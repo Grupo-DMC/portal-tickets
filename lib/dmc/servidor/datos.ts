@@ -1,10 +1,11 @@
 import "server-only";
 import { cache } from "react";
-import { notFound } from "next/navigation";
-import { exigirCliente } from "@/lib/auth";
+import { notFound, redirect } from "next/navigation";
+import { exigirCliente, type SesionCliente } from "@/lib/auth";
 import type { Alcance, DatosCliente } from "../portal";
 import type { Ticket } from "../tickets";
 import { leerDatosCliente, leerDetalleTicket } from "./db";
+import { alcanceVista, leerVista, sesionVista, type InfoVista } from "./vista";
 
 // Puerta única a los datos del portal del cliente (todo sale de DMC_Core).
 //
@@ -47,6 +48,31 @@ export const datosPortal = cache(async function datosPortal() {
   const sesion = await exigirCliente();
   const alcance = alcanceDe(sesion);
   return { sesion, alcance, datos: await datosDe(alcance) };
+});
+
+export interface DatosPortalVista {
+  sesion: SesionCliente;
+  alcance: Alcance;
+  datos: DatosCliente;
+  /** null: la cuenta real. Con valor: un admin mirando como el cliente (solo lectura). */
+  vista: InfoVista | null;
+}
+
+/**
+ * Para las LECTURAS del portal (layout, páginas y exportaciones GET): lo mismo que
+ * datosPortal o, si un admin entró con «Ver como cliente» (lib/dmc/servidor/vista.ts),
+ * los datos de ese cliente con todas sus tiendas y solo permisos de ver. Sin vista
+ * válida se comporta EXACTAMENTE como datosPortal (incluida la redirección por rol).
+ * Las Server Actions NO la usan: escriben solo con datosPortal / exigirCliente.
+ */
+export const datosPortalVista = cache(async function datosPortalVista(): Promise<DatosPortalVista> {
+  const v = await leerVista();
+  if (!v) return { ...(await datosPortal()), vista: null };
+  // Una vista de tienda que abre /portal vuelve a su tienda.
+  if (v.carga.modo !== "cliente") redirect("/local");
+  const alcance = alcanceVista(v);
+  const datos = await datosDe(alcance);
+  return { sesion: sesionVista(v), alcance, datos, vista: { modo: "cliente", nombreCliente: datos.empresa.nombre } };
 });
 
 /** El ticket con su conversación, o 404 si no es de la empresa de la sesión. */

@@ -8,7 +8,7 @@
 // el texto SQL de toda consulta con datos de un cliente lleve `cliente_id = @cliente`
 // (o `c.id = @cliente`) y que reciba ese parámetro: si falta, la prueba falla.
 
-import type { ContextoTransaccion, Ejecutor, Parametro } from "@/lib/db/ejecutor";
+import type { ContextoTransaccion, Ejecutor, OpcionesLectura, Parametro } from "@/lib/db/ejecutor";
 
 export type Fecha = Date;
 type Params = Record<string, unknown>;
@@ -61,9 +61,23 @@ export interface Mundo {
   hayTablaLogo: boolean;
   logos: Record<number, { mime: string; contenido: Buffer }>;
   contadorFolio: number;
+  /** tickets.notificacion */
+  avisos?: FAviso[];
 }
 
-export interface Registro { tag: string; texto: string; params: Params }
+export interface Registro { tag: string; texto: string; params: Params; admin: boolean }
+export interface FAviso { id: number; cliente_id: number; usuario_cliente_id: number | null; ticket_id: number | null; tipo: string; regla: string | null; texto: string; creado_en: Fecha }
+
+/**
+ * Consulta que una prueba agrega al doble (cada módulo trae las suyas en su propio archivo
+ * de tests/dobles). `ambito`: "admin" exige que la consulta se haga como mesa de ayuda;
+ * "cliente" (por defecto) exige el filtro por @cliente; "libre" no exige ninguno (solo
+ * para sentencias sobre una fila que la misma operación ya verificó).
+ */
+export interface Manejador {
+  ambito?: "admin" | "cliente" | "libre";
+  fn(p: Record<string, unknown>, mundo: Mundo, texto: string): Record<string, unknown>[];
+}
 
 /** El código de rol de sys_clientes (portal.rol.codigo) que corresponde al perfil de la cuenta de prueba. */
 export const rolPortalDe = (perfil: string | null): string | null =>
@@ -73,7 +87,13 @@ export class BaseFalsa implements Ejecutor {
   registro: Registro[] = [];
   /** Hace fallar la próxima consulta (corte de conexión, etc.). */
   fallar: (() => unknown) | null = null;
+  private extras = new Map<string, Manejador>();
   constructor(public mundo: Mundo) {}
+
+  registrar(manejadores: Record<string, Manejador>): this {
+    for (const [tag, m] of Object.entries(manejadores)) this.extras.set(tag, m);
+    return this;
+  }
 
   private sucursalesVisibles(texto: string, p: Params): Set<number> {
     const cliente = Number(p.cliente);
@@ -100,10 +120,10 @@ export class BaseFalsa implements Ejecutor {
     }
   }
 
-  private async responder(texto: string, lista: Parametro[], tx: boolean): Promise<Record<string, unknown>[]> {
+  private async responder(texto: string, lista: Parametro[], tx: boolean, admin: boolean): Promise<Record<string, unknown>[]> {
     const p: Params = Object.fromEntries(lista.map(([n, , v]) => [n, v]));
     const tag = /\/\*\s*q:([\w.]+)\s*\*\//.exec(texto)?.[1] ?? "";
-    this.registro.push({ tag, texto, params: p });
+    this.registro.push({ tag, texto, params: p, admin });
     if (this.fallar) { const e = this.fallar; this.fallar = null; throw e(); }
     const m = this.mundo;
 
@@ -143,6 +163,24 @@ export class BaseFalsa implements Ejecutor {
       }
       if (/SELECT 1 AS conexion/.test(texto)) return [{ conexion: 1 }];
       throw new Error(`Consulta sin etiqueta que el doble no conoce: ${texto.slice(0, 80)}`);
+    }
+
+    const extra = this.extras.get(tag);
+    if (extra) {
+      if (extra.ambito === "admin") {
+        if (!admin) throw new Error(`La consulta "${tag}" es de la mesa de ayuda y no se hizo como admin.`);
+      } else {
+        if (admin) throw new Error(`La consulta "${tag}" no debe hacerse como admin.`);
+        if (extra.ambito !== "libre") this.guardiaDeCliente(tag, texto, p);
+      }
+      return extra.fn(p, m, texto);
+    }
+    if (tag === "aviso.crear") {
+      (m.avisos ??= []).push({
+        id: m.avisos.length + 1, cliente_id: Number(p.cliente), usuario_cliente_id: p.paraCuenta == null ? null : Number(p.paraCuenta),
+        ticket_id: p.ticket == null ? null : Number(p.ticket), tipo: String(p.tipo), regla: p.regla == null ? null : String(p.regla), texto: String(p.texto), creado_en: m.ahora,
+      });
+      return [];
     }
 
     this.guardiaDeCliente(tag, texto, p);
@@ -258,15 +296,15 @@ export class BaseFalsa implements Ejecutor {
     }
   }
 
-  async leer<T>(texto: string, params: Parametro[] = []): Promise<T[]> {
-    return (await this.responder(texto, params, false)) as T[];
+  async leer<T>(texto: string, params: Parametro[] = [], opciones: OpcionesLectura = {}): Promise<T[]> {
+    return (await this.responder(texto, params, false, !!opciones.admin)) as T[];
   }
 
-  async transaccion<R>(fn: (tx: ContextoTransaccion) => Promise<R>): Promise<R> {
+  async transaccion<R>(fn: (tx: ContextoTransaccion) => Promise<R>, opciones: Pick<OpcionesLectura, "admin"> = {}): Promise<R> {
     // Una transacción que falla se revierte: se restaura una copia de los datos.
     const copia = structuredClone(this.mundo);
     try {
-      return await fn({ consultar: async <T>(texto: string, params: Parametro[] = []) => (await this.responder(texto, params, true)) as T[] });
+      return await fn({ consultar: async <T>(texto: string, params: Parametro[] = []) => (await this.responder(texto, params, true, !!opciones.admin)) as T[] });
     } catch (err) {
       this.mundo = copia;
       throw err;

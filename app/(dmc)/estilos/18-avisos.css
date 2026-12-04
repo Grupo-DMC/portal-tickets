@@ -1,0 +1,9 @@
+/* Ajustes propios sobre los estilos del prototipo. */
+
+/* Buscador: además de tickets muestra tiendas (en el prototipo solo tickets). */
+.srch-res{max-height:min(440px,70vh);overflow-y:auto;overscroll-behavior:contain}
+.sr-i .pill.sr-tienda{background:var(--lilac-soft);color:var(--purple)}
+.sr-i .pill.sr-tienda::before{display:none}
+
+/* Campanita: «Guardar» mientras se guarda. */
+#shNtf .m-foot .btn-pri:disabled{opacity:.6;cursor:default}

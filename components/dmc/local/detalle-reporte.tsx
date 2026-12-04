@@ -1,15 +1,16 @@
 import type { DetalleReporte } from "@/lib/dmc/local";
-import { Ic, P } from "./ic";
+import { ListaAdjuntos } from "../adjuntos";
 import { ColumnaReporte } from "./columna-reporte";
 
 // Detalle del reporte (lpTicket del prototipo): avance, conversación sin notas internas,
 // "Sí, funciona" / "No, sigue fallando" y "Volver a reportar esta falla".
 
-export function DetalleReporteLocal({ d }: { d: DetalleReporte }) {
+/** `soloLectura`: un admin mirando con «Ver como tienda»; sin escribir, confirmar ni reabrir. */
+export function DetalleReporteLocal({ d, soloLectura = false }: { d: DetalleReporte; soloLectura?: boolean }) {
   const x = d.datos;
   return (
     <div className="lp-sgrid" style={{ marginTop: 12 }}>
-      <ColumnaReporte d={d} />
+      <ColumnaReporte d={d} soloLectura={soloLectura} />
       <aside>
         <section className="lp-card">
           <h3>Detalle</h3>
@@ -24,11 +25,7 @@ export function DetalleReporteLocal({ d }: { d: DetalleReporte }) {
         <section className="lp-card">
           <h3>Lo que reportaste</h3>
           <p className="rs-q">{d.desc}</p>
-          {d.adjuntos.length > 0 && (
-            <div className="td-files" style={{ margin: "12px 0 0" }}>
-              {d.adjuntos.map((a) => <span key={a}><Ic d={P.file} />{a}</span>)}
-            </div>
-          )}
+          <ListaAdjuntos adjuntos={d.adjuntos} />
         </section>
       </aside>
     </div>

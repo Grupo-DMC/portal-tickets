@@ -1,19 +1,21 @@
 import "server-only";
 import { T } from "@/lib/db/esquema";
-import { ejecutor } from "@/lib/db/ejecutor";
-import { num, sql } from "@/lib/data/sql";
+import { ejecutor, type Parametro } from "@/lib/db/ejecutor";
+import { consultaCon, num, sql } from "@/lib/data/sql";
 import { PRIORIDAD_A_BD, TIPO_A_BD } from "../codigos";
 import type { Alcance } from "../portal";
 import type { EntradaReporte } from "../reporte";
+import { registrarAviso } from "./avisos-escritura";
 import { filtroTiendas, params } from "./db";
 import { evento } from "./db-escritura";
 
-// Escrituras propias del portal de tienda (/local): crear un reporte y escribirle a
-// soporte. Cada una va en UNA transacción, con el cliente de la SESIÓN y la tienda
-// elegida: una tienda ajena o no asignada a la cuenta no se toca nunca.
+// Crear un reporte (desde el portal de tienda o con «Nueva solicitud» del portal del
+// cliente) y las escrituras de soporte de la tienda. Cada una va en UNA transacción,
+// con el cliente de la SESIÓN y la tienda elegida: una tienda ajena o no asignada a la
+// cuenta no se toca nunca.
 //
-// Permisos que usan (sql/002, 003, 007): INSERT en ticket, ticket_tipo, ticket_adjunto,
-// ticket_evento y soporte_mensaje; EXECUTE de sp_siguiente_folio_ticket.
+// Permisos que usan (sql/001 a 003 y 007): INSERT en ticket, ticket_tipo, ticket_adjunto,
+// ticket_evento, notificacion y soporte_mensaje; EXECUTE de sp_siguiente_folio_ticket.
 
 /** El equipo o la tienda del formulario no corresponden a la cuenta. */
 export class ReporteInvalido extends Error {
@@ -22,8 +24,51 @@ export class ReporteInvalido extends Error {
 
 export interface ArchivoGuardado { clave: string; nombre: string; mime: string; bytes: number }
 
-/** Crea el ticket de una tienda con sus fallas, adjuntos y evento. Devuelve el folio real. */
-export async function crearReporteEnBd(a: Alcance, e: EntradaReporte, archivos: ArchivoGuardado[]): Promise<string> {
+/** Desde dónde se ingresa: el portal de tienda avisa a la empresa; el del cliente, no. */
+export type Origen = "tienda" | "portal";
+
+/** Alguna de las subidas ya quedó en un ticket. */
+export class AdjuntosYaUsados extends Error {
+  constructor() { super("Adjuntos ya usados"); }
+}
+
+export interface SubidaUsada { prefijo: string; clave: string; folio: string; cuentaId: number | null }
+
+/** La consulta de «¿alguna de estas subidas ya está en un ticket de la empresa?». */
+function consultaUsadas(a: Alcance, prefijos: string[]): { texto: string; params: Parametro[] } {
+  return {
+    texto: `/* q:adjunto.usado */ SELECT x.almacen_clave AS clave, t.folio, x.creado_por_cliente AS cuenta
+       FROM ${T.ticket_adjunto} x
+       JOIN ${T.ticket} t ON t.id = x.ticket_id
+       JOIN ${T.sucursal} s ON s.id = t.sucursal_id
+      WHERE s.cliente_id = @cliente ${filtroTiendas(a)}
+        AND (${prefijos.map((_, i) => `x.almacen_clave LIKE @subida${i}`).join(" OR ")})`,
+    params: [...params(a), ...prefijos.map((p, i): Parametro => [`subida${i}`, sql.NVarChar(400), `${p}%`])],
+  };
+}
+
+type FilaUsada = { clave: string; folio: string; cuenta: string | number | null };
+const usadas = (filas: FilaUsada[], prefijos: string[]): SubidaUsada[] =>
+  filas.flatMap((f) => {
+    const prefijo = prefijos.find((p) => f.clave.startsWith(p));
+    return prefijo ? [{ prefijo, clave: f.clave, folio: f.folio, cuentaId: f.cuenta == null ? null : num(f.cuenta) }] : [];
+  });
+
+export async function subidasUsadas(a: Alcance, prefijos: string[]): Promise<SubidaUsada[]> {
+  if (!prefijos.length) return [];
+  const q = consultaUsadas(a, prefijos);
+  return usadas(await consultaCon<FilaUsada>(q.texto, q.params), prefijos);
+}
+
+export interface OpcionesCrear {
+  origen?: Origen;
+  /** Prefijos de las subidas directas: ningún ticket puede tenerlos todavía. */
+  unicos?: string[];
+}
+
+/** Crea el ticket de una tienda con sus fallas, adjuntos, evento y aviso. Devuelve el folio real. */
+export async function crearReporteEnBd(a: Alcance, e: EntradaReporte, archivos: ArchivoGuardado[], opciones: OpcionesCrear = {}): Promise<string> {
+  const { origen = "tienda", unicos = [] } = opciones;
   return ejecutor().transaccion(async (tx) => {
     const base = params(a);
     const sucursal = await tx.consultar<{ id: string | number }>(
@@ -62,6 +107,13 @@ export async function crearReporteEnBd(a: Alcance, e: EntradaReporte, archivos: 
     const folio = f[0]?.folio;
     if (!folio) throw new Error("No se pudo reservar el folio.");
 
+    // El contador del folio queda tomado hasta el final: los envíos simultáneos pasan de a uno,
+    // así que esta comprobación no puede cruzarse con otro envío de las mismas subidas.
+    if (unicos.length) {
+      const q = consultaUsadas(a, unicos);
+      if ((await tx.consultar<FilaUsada>(q.texto, q.params)).length) throw new AdjuntosYaUsados();
+    }
+
     // El INSERT ... SELECT repite el filtro de cliente y tienda: una tienda ajena inserta 0 filas.
     const t = await tx.consultar<{ id: string | number | null }>(
       `/* q:crear.ticket */ INSERT INTO ${T.ticket}
@@ -73,7 +125,7 @@ export async function crearReporteEnBd(a: Alcance, e: EntradaReporte, archivos: 
       [
         ...base, ["folio", sql.VarChar(16), folio], ["equipo", sql.BigInt, equipoId], ["tipo", sql.VarChar(30), TIPO_A_BD[e.tipos[0]]],
         ["prioridad", sql.VarChar(10), PRIORIDAD_A_BD[e.prioridad]], ["descripcion", sql.NVarChar(2000), e.descripcion],
-        ["contacto", sql.NVarChar(80), e.nombre], ["telefono", sql.VarChar(30), e.telefono], ["desde", sql.VarChar(6), e.desde],
+        ["contacto", sql.NVarChar(80), e.nombre], ["telefono", sql.VarChar(30), e.telefono], ["desde", sql.VarChar(6), e.desde || null],
         ["anteriorId", sql.BigInt, anteriorId],
       ],
     );
@@ -97,7 +149,10 @@ export async function crearReporteEnBd(a: Alcance, e: EntradaReporte, archivos: 
         ],
       );
     }
-    await evento(tx, ticket, a, "crea", `Solicitud ingresada por ${a.nombre} desde el portal del local`);
+    await evento(tx, ticket, a, "crea", `Solicitud ingresada por ${a.nombre}${origen === "tienda" ? " desde el portal del local" : ""}`);
+    if (origen === "tienda") {
+      await registrarAviso(tx, { clienteId: a.clienteId, ticketId: ticket, regla: "local", texto: `${a.nombre} reportó ${folio} desde el portal del local`, paraCuenta: null });
+    }
     return folio;
   });
 }

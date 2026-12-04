@@ -111,14 +111,17 @@ const PROHIBIDAS_EN_ESCRITURA = new RegExp(
   "i",
 );
 
+const BORRAR_FOTO = /^\s*DELETE\s+FROM\s+seguridad\.usuario_cliente_foto\s+WHERE\s+usuario_cliente_id\s*=\s*@cuenta\s*;?\s*$/i;
+
 /**
  * Sentencias de una transacción de escritura: solo INSERT, UPDATE, SELECT y el
- * procedimiento del folio. Sin DDL, sin DELETE y sin otros procedimientos.
+ * procedimiento del folio. Sin DDL, sin DELETE (salvo la foto propia) y sin otros procedimientos.
  * Un UPDATE o un SELECT… FOR UPDATE nunca va sin WHERE de id: eso lo vigilan las
  * pruebas de cada escritura.
  */
 export function exigirEscrituraAcotada(texto: string): void {
-  const limpio = sinLiteralesNiComentarios(texto);
+  // Único borrado permitido: quitar la foto de la propia cuenta, y solo en esta forma exacta.
+  const limpio = sinLiteralesNiComentarios(texto).replace(BORRAR_FOTO, " ");
   const prohibida = PROHIBIDAS_EN_ESCRITURA.exec(limpio);
   if (prohibida) throw new Error(`Sentencia rechazada: "${prohibida[0]}" no está permitido en el portal.`);
   for (const m of limpio.matchAll(/\bEXEC(?:UTE)?\s+([\w.[\]]+)/gi)) {

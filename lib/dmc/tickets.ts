@@ -1,6 +1,7 @@
 // Reglas del ticket y series de los gráficos, tal como las calcula el prototipo.
 // Funciones puras: no consultan nada.
 
+import type { AdjuntoVista } from "./adjunto-vista";
 import { CIERRE_H, SLA_H, TIPOS, type ClaseSla, type Estado, type Prioridad, type TipoFalla } from "./catalogos";
 import { DIA, H, MES, MES_L, durFmt, normalizar } from "./formato";
 
@@ -42,14 +43,16 @@ export type Ticket = {
   solucion?: string | null;
   /** Folio del ticket anterior relacionado (ticket_anterior_id, sql/004). */
   anterior?: string | null;
-  /** Nombres de los adjuntos de la solicitud original. */
-  adjuntos?: string[];
+  /** Fotos y videos de la solicitud original. */
+  adjuntos?: AdjuntoVista[];
   /** Estado guardado en la base. Sin él, se deduce de las fechas. */
   estadoFijo?: Estado;
   /** Cierre registrado (confirmado por el cliente o por DMC). */
   cerrado?: number | null;
   /** Quién lo cerró confirmando la solución. */
   cerradoPor?: string | null;
+  /** El cierre guardado es el automático de las 72 h (lo persiste la mesa de ayuda). */
+  cierreAuto?: boolean;
   /** Última actividad registrada (tickets.ticket.actualizado_en). */
   actualizado?: number;
   /** Quién ingresó la solicitud desde el portal del cliente. */
@@ -170,7 +173,7 @@ export function movimientos(t: Ticket, ahora: number, usuarioCliente: string): M
   for (const e of t.eventos ?? []) sys(e.fecha, e.txt, e.hecho);
   if (resueltoT(t, ahora)) sys(t.resuelto, "Marcado como resuelto", true);
   const c = cierreOf(t, ahora);
-  sys(c, t.cerradoPor ? `Cerrado. ${t.cerradoPor} confirmó la solución` : t.cerrado != null ? "Cerrado por DMC" : `Cerrado automáticamente a las ${CIERRE_H} h`, true);
+  sys(c, t.cerradoPor ? `Cerrado. ${t.cerradoPor} confirmó la solución` : t.cerrado != null && !t.cierreAuto ? "Cerrado por DMC" : `Cerrado automáticamente a las ${CIERRE_H} h`, true);
   for (const m of t.coment) if (!m.interno) ev.push({ k: "msg", fecha: m.fecha, txt: m.txt, autor: m.autor, rol: m.rol, propio: m.propio });
   return ev.map((e, i) => ({ e, i })).sort((a, b) => a.e.fecha - b.e.fecha || a.i - b.i).map((x) => x.e);
 }

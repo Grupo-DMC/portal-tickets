@@ -3,15 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useTransition } from "react";
-import { PRIOS, TIPOS } from "@/lib/dmc/catalogos";
+import { PRIOS } from "@/lib/dmc/catalogos";
 import type { FilaTicket, GrupoDia } from "@/lib/dmc/filas";
 import { plural } from "@/lib/dmc/formato";
 import {
-  ORDENES, PESTANAS, SIN_TECNICO, SITUACIONES, aQuery, quitarChip, type FiltrosLista, type Pestana,
+  ORDENES, PESTANAS, POR_PAGINA, SITUACIONES, aQuery, quitarChip, type FiltrosLista, type Pestana,
 } from "@/lib/dmc/lista";
+import { Combo } from "../combo";
+import { SelectorFechas, aTexto, atajosRango, deTexto } from "../fechas";
 import { Icono } from "../iconos";
 import { Menu } from "../controles";
 import { Sheet } from "../sheet";
+import { NuevaSolicitud, useNuevaSolicitud, type DatosSolicitud } from "../solicitud/nueva-solicitud";
 import { useToast } from "../toast";
 
 export type PropsLista = {
@@ -29,8 +32,9 @@ export type PropsLista = {
   ocultos: number;
   chips: [string, string][];
   tiendas: { id: string; nombre: string }[];
-  tecnicos: string[];
+  /** 'AAAA-MM-DD': tope del calendario. */
   hoy: string;
+  solicitud: DatosSolicitud;
 };
 
 const BASE = "/portal/tickets";
@@ -38,11 +42,11 @@ const BASE = "/portal/tickets";
 export function ListaTickets(p: PropsLista) {
   const router = useRouter();
   const toast = useToast();
+  const ns = useNuevaSolicitud();
   const [pendiente, transicion] = useTransition();
   const [q, setQ] = useState(p.filtros.q);
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [errHasta, setErrHasta] = useState("");
   const buscador = useRef<HTMLInputElement>(null);
   const reloj = useRef<ReturnType<typeof setTimeout>>(undefined);
   const f = p.filtros;
@@ -94,11 +98,11 @@ export function ListaTickets(p: PropsLista) {
   const volver = encodeURIComponent(aQuery(f).slice(1));
   const abrir = (id: string) => router.push(`${BASE}/${id}${volver ? `?l=${volver}` : ""}`);
 
-  const fechas = (desde: string, hasta: string) => {
-    if (desde && hasta && desde > hasta) return setErrHasta("La fecha final es anterior a la inicial.");
-    setErrHasta("");
-    ir({ desde, hasta });
-  };
+  // p.hoy siempre llega como 'AAAA-MM-DD' desde el servidor.
+  const hoy = deTexto(p.hoy) ?? new Date(p.hoy);
+  const opTiendas = [{ valor: "", texto: "Todas las tiendas" }, ...p.tiendas.map((t) => ({ valor: t.id, texto: t.nombre }))];
+  const opOrden = ORDENES.map(([v, n]) => ({ valor: v, texto: n }));
+  const opFilas = POR_PAGINA.map((n) => ({ valor: String(n), texto: String(n) }));
 
   let ultimo = "";
   const hayFiltros = p.chips.length > 0 || f.tab !== "todos" || !!f.q;
@@ -126,9 +130,11 @@ export function ListaTickets(p: PropsLista) {
               </>
             )}
           </Menu>
-          <button type="button" className="btn-pri" onClick={() => toast("El formulario de nueva solicitud llega en el próximo paso")}>
-            <Icono nombre="mas" grosor={2.2} />Nueva solicitud
-          </button>
+          {p.solicitud.puede && (
+            <button type="button" className="btn-pri" onClick={() => ns.abrir({ tienda: f.tienda || undefined })}>
+              <Icono nombre="mas" grosor={2.2} />Nueva solicitud
+            </button>
+          )}
         </div>
       </div>
 
@@ -273,11 +279,13 @@ export function ListaTickets(p: PropsLista) {
               : p.ocultos ? `${p.ocultos} de prueba ${plural(p.ocultos, "oculto", "ocultos")}` : ""}
           </span>
           <div className="tl-pg">
-            <label className="tl-per">Filas{" "}
-              <select value={f.por} onChange={(e) => ir({ por: Number(e.target.value) as FiltrosLista["por"] })}>
-                <option>20</option><option>50</option><option>100</option>
-              </select>
-            </label>
+            <div className="tl-per">
+              <span aria-hidden="true">Filas</span>
+              <Combo
+                compacto etiqueta="Filas por página" opciones={opFilas} valor={String(f.por)}
+                onCambiar={(v) => ir({ por: Number(v) as FiltrosLista["por"] })}
+              />
+            </div>
             <button type="button" className="ibtn" aria-label="Página anterior" disabled={p.pag <= 1} onClick={() => ir({ pag: p.pag - 1 }, false)}><Icono nombre="izquierda" /></button>
             <span className="tl-pn">{p.pag} / {p.paginas}</span>
             <button type="button" className="ibtn" aria-label="Página siguiente" disabled={p.pag >= p.paginas} onClick={() => ir({ pag: p.pag + 1 }, false)}><Icono nombre="derecha" /></button>
@@ -295,35 +303,14 @@ export function ListaTickets(p: PropsLista) {
             <h3 className="sec-h"><b>1</b>Dónde</h3>
             <div className="fr">
               <label htmlFor="fTienda">Tienda</label>
-              <select className="input" id="fTienda" value={f.tienda} onChange={(e) => ir({ tienda: e.target.value })}>
-                <option value="">Todas las tiendas</option>
-                {p.tiendas.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
-              </select>
-            </div>
-            <div className="fr">
-              <label htmlFor="fTec">Técnico</label>
-              <select className="input" id="fTec" value={f.tec} onChange={(e) => ir({ tec: e.target.value })}>
-                <option value="">Todos los técnicos</option>
-                <option value={SIN_TECNICO}>Sin asignar</option>
-                {p.tecnicos.map((n) => <option key={n}>{n}</option>)}
-              </select>
+              <Combo
+                id="fTienda" className="input" etiqueta="Tienda" placeholder="Todas las tiendas" opciones={opTiendas} valor={f.tienda}
+                onCambiar={(v) => ir({ tienda: v })}
+              />
             </div>
           </div>
           <div className="sec">
             <h3 className="sec-h"><b>2</b>Qué</h3>
-            <div className="fr">
-              <span className="lbl" id="fTipoL">Tipo de falla</span>
-              <div className="mot-opts" id="fTipo" role="group" aria-labelledby="fTipoL">
-                {TIPOS.map((t) => {
-                  const on = f.tipos.includes(t.k);
-                  return (
-                    <button key={t.k} type="button" className="mot-opt" aria-pressed={on} onClick={() => ir({ tipos: on ? f.tipos.filter((x) => x !== t.k) : [...f.tipos, t.k] })}>
-                      <i style={{ background: t.c }} />{t.n}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
             <div className="fr">
               <span className="lbl" id="fPrioL">Prioridad</span>
               <div className="mot-opts" id="fPrio" role="group" aria-labelledby="fPrioL">
@@ -348,37 +335,35 @@ export function ListaTickets(p: PropsLista) {
                 ))}
               </div>
             </div>
-            <div className="g2">
-              <div className="fr">
-                <label htmlFor="fDesde">Creado desde</label>
-                <input className="input" type="date" id="fDesde" max={p.hoy} defaultValue={f.desde} key={`d${f.desde}`} onChange={(e) => fechas(e.target.value, (document.getElementById("fHasta") as HTMLInputElement).value)} />
-              </div>
-              <div className={errHasta ? "fr err" : "fr"}>
-                <label htmlFor="fHasta">Creado hasta</label>
-                <input className="input" type="date" id="fHasta" max={p.hoy} min={f.desde || undefined} defaultValue={f.hasta} key={`h${f.hasta}`} aria-invalid={!!errHasta} onChange={(e) => fechas((document.getElementById("fDesde") as HTMLInputElement).value, e.target.value)} />
-                <div className="msg" id="e-fHasta">{errHasta}</div>
-              </div>
+            <div className="fr">
+              <span className="lbl" id="fFechasL">Creado entre</span>
+              <SelectorFechas
+                id="fFechas" etiquetadoPor="fFechasL" placeholder="Cualquier fecha"
+                hoy={hoy} max={hoy} atajos={atajosRango(hoy)}
+                a={deTexto(f.desde)} b={deTexto(f.hasta)}
+                onAplicar={(a, b) => ir({ desde: a ? aTexto(a) : "", hasta: b ? aTexto(b) : "" })}
+              />
             </div>
           </div>
           <div className="sec">
             <h3 className="sec-h"><b>4</b>Vista</h3>
             <div className="fr">
               <label htmlFor="fOrden">Ordenar por</label>
-              <select className="input" id="fOrden" value={`${f.orden}:${f.dir}`} onChange={(e) => { const [k, d] = e.target.value.split(":"); ir({ orden: k as FiltrosLista["orden"], dir: d as FiltrosLista["dir"] }); }}>
-                {ORDENES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
-              </select>
+              <Combo
+                id="fOrden" className="input" etiqueta="Ordenar por" opciones={opOrden}
+                valor={opOrden.some((o) => o.valor === `${f.orden}:${f.dir}`) ? `${f.orden}:${f.dir}` : ""}
+                placeholder="Orden personalizado"
+                onCambiar={(v) => { const [k, d] = v.split(":"); ir({ orden: k as FiltrosLista["orden"], dir: d as FiltrosLista["dir"] }); }}
+              />
             </div>
-            <label className="sw-row">
-              <span><b>Ocultar datos de prueba</b><small>Registros como &quot;ZZ Sucursal prueba&quot; que llegaron a producción.</small></span>
-              <span className="switch"><input type="checkbox" id="fTest" checked={f.test} onChange={(e) => ir({ test: e.target.checked })} /><i /></span>
-            </label>
           </div>
         </div>
         <div className="m-foot">
-          <button type="button" className="btn-out" onClick={() => { setErrHasta(""); irA({ ...quitarChip(f, "__all"), tab: f.tab, q: f.q }); }}>Limpiar filtros</button>
+          <button type="button" className="btn-out" onClick={() => irA({ ...quitarChip(f, "__all"), tab: f.tab, q: f.q })}>Limpiar filtros</button>
           <button type="button" className="btn-pri" data-close>Ver {p.enLista} {plural(p.enLista, "ticket", "tickets")}</button>
         </div>
       </Sheet>
+      {p.solicitud.puede && <NuevaSolicitud datos={p.solicitud} estado={ns.estado} onCerrar={ns.cerrar} />}
     </>
   );
 }

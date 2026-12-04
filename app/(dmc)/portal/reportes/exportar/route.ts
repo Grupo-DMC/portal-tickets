@@ -3,13 +3,13 @@ import { MES_L, durFmt, iso, plural } from "@/lib/dmc/formato";
 import { indiceRepetidas, metricas, pctTxt, sinPrueba } from "@/lib/dmc/metricas";
 import { contexto } from "@/lib/dmc/portal";
 import { analizar, leerFiltrosRp, rango, ticketsDelMes } from "@/lib/dmc/reportes";
-import { datosPortal } from "@/lib/dmc/servidor/datos";
+import { datosPortalVista } from "@/lib/dmc/servidor/datos";
 import { generarPdf, respuestaCsv, respuestaPdf, type BloquePdf } from "@/lib/dmc/servidor/pdf";
 
 // GET /portal/reportes/exportar?informe=mes|tiendas|tickets|analisis&formato=csv|pdf&mes=AAAA-MM&per=&zona=&tienda=
 // Todo sale de los datos de la empresa de la sesión, con las mismas métricas de la pantalla.
 export async function GET(req: Request) {
-  const { datos } = await datosPortal();
+  const { datos } = await datosPortalVista();
   const url = new URL(req.url);
   const informe = url.searchParams.get("informe");
   const formato = url.searchParams.get("formato") === "pdf" ? "pdf" : "csv";

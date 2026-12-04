@@ -1,0 +1,29 @@
+/* Ajustes propios sobre los estilos del prototipo: adjuntos, avance del envío y «Nueva solicitud». */
+
+/* Adjuntos de un ticket: el prototipo los dibuja como .td-files span; aquí son enlaces. */
+.td-files a{display:inline-flex;align-items:center;gap:6px;height:30px;max-width:100%;padding:0 10px;border:1px solid var(--line);border-radius:8px;font-size:12px;color:var(--ink);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-files a:hover{border-color:var(--lilac);color:var(--purple)}
+.td-files a:focus-visible{box-shadow:var(--ring);outline:none}
+.lp-card .td-files{margin:12px 0 0}
+
+/* Un fieldset que solo agrupa (para deshabilitar el formulario mientras se envía). */
+.ad-fs{border:0;margin:0;padding:0;min-width:0}
+.lr-main.ad-fs{display:grid}
+
+/* Avance de la subida. */
+.ad-av{margin:0 0 12px}
+.ad-av p{display:flex;justify-content:space-between;gap:8px;margin:6px 0 0;font-size:12px;color:var(--muted)}
+.ad-av p .lnk{font-size:12px}
+.ad-av .lr-pg i{background:var(--purple)}
+.ad-av .lr-pg i.ad-ind{animation:ad-pulso 1.2s ease-in-out infinite}
+@keyframes ad-pulso{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.ad-av .lr-pg i.ad-ind{animation:none}}
+.m-foot .ad-av{flex:1;margin:0 8px 0 0;align-self:center;min-width:0}
+
+/* Vista previa que el navegador no sabe dibujar (HEIC en Chrome, algunos MOV). */
+.lr-th.ad-sv{display:grid;place-items:center;background:var(--lilac-soft);color:var(--purple)}
+.lr-th.ad-sv .pl{color:var(--purple)}
+.lr-th.ad-sv .pl svg{background:none}
+
+/* Selector de archivos deshabilitado mientras se envía. */
+.ad-fs:disabled .lr-btn,.ad-fs:disabled .lr-th.add,.ad-fs:disabled .drop{opacity:.55;cursor:default}

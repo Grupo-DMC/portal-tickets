@@ -1,0 +1,55 @@
+/* Selector de rango de fechas (components/dmc/fechas.tsx). Adaptado del dpCal del
+   prototipo de sys_clientes a las variables de 01-base.css. */
+
+/* Campo que abre el calendario */
+.dp-in{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden}
+.dp-in>span{overflow:hidden;text-overflow:ellipsis}
+.dp-in svg{width:18px;height:18px;color:var(--muted);flex:none}
+.dp-in .ph{color:var(--muted)}
+.dp-in:hover{border-color:var(--lilac)}
+.dp-in[aria-expanded="true"]{border-color:var(--purple);box-shadow:var(--ring)}
+
+/* Contenedor flotante: fijo en la pantalla, por encima del panel lateral (.sheet z 80). */
+.dp-cal{position:fixed;z-index:90;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(35,26,41,.16);overflow:hidden}
+
+.vc{display:grid;grid-template-columns:160px 284px}
+.vc.solo{grid-template-columns:284px}
+.vc-pre{border-right:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:2px}
+.vc-pre button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:8px;font-size:13px;color:var(--ink);white-space:nowrap}
+.vc-pre button:hover{background:var(--canvas)}
+.vc-pre button[aria-pressed="true"]{background:var(--lilac-soft);color:var(--purple);font-weight:600}
+.vc-main{padding:12px 14px}
+.vc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.vc-h b{font:600 14px var(--f-title);white-space:nowrap}
+.vc-nav{width:30px;height:30px;border:1px solid var(--line);background:var(--paper);border-radius:8px;display:grid;place-items:center;color:var(--ink);padding:0}
+.vc-nav svg{width:14px;height:14px}
+.vc-nav:hover:not(:disabled){border-color:var(--lilac)}
+.vc-nav:disabled{opacity:.35;cursor:default}
+.vc-g{display:grid;grid-template-columns:repeat(7,36px);gap:2px 0}
+.vc-g .wd{font-size:11px;font-weight:600;color:var(--grey);text-align:center;padding:4px 0}
+.vc-d{position:relative;height:34px;border:0;padding:0;background:none;font:500 13px var(--f-text);color:var(--ink);font-variant-numeric:tabular-nums}
+.vc-d span{display:grid;place-items:center;width:32px;height:32px;margin:auto;border-radius:9px}
+.vc-d:hover:not(:disabled) span{background:var(--canvas)}
+.vc-d:focus-visible{box-shadow:none}
+.vc-d:focus-visible span{box-shadow:var(--ring)}
+.vc-d.out{visibility:hidden}
+.vc-d:disabled{color:#CFC7D5;cursor:default}
+.vc-d.hoy span{box-shadow:inset 0 0 0 1.5px var(--lilac)}
+.vc-d.in{background:var(--lilac-soft)}
+.vc-d.a{background:linear-gradient(90deg,transparent 50%,var(--lilac-soft) 50%)}
+.vc-d.b{background:linear-gradient(90deg,var(--lilac-soft) 50%,transparent 50%)}
+.vc-d.a.b{background:none}
+.vc-d.a span,.vc-d.b span{background:var(--purple)!important;color:#fff;font-weight:700}
+.vc-f{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:10px 14px}
+.vc-f small{color:var(--muted);font-size:12px}
+.vc-f div{display:flex;gap:6px}
+
+/* Pantallas chicas: el calendario queda fijo abajo, a lo ancho. */
+@media (max-width:640px){
+  .dp-cal{left:8px!important;right:8px!important;top:auto!important;bottom:8px;max-height:calc(100dvh - 16px);overflow-y:auto;box-shadow:0 -8px 32px rgba(35,26,41,.2)}
+  .vc,.vc.solo{grid-template-columns:1fr}
+  .vc-pre{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);scrollbar-width:none}
+  .vc-pre::-webkit-scrollbar{display:none}
+  .vc-pre button{flex:none;border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:12px}
+  .vc-g{grid-template-columns:repeat(7,1fr)}
+}

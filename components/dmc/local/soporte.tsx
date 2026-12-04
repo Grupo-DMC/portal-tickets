@@ -8,7 +8,7 @@ import { FilaReporteLocal } from "./piezas";
 // reportes de la tienda con pestañas En curso / Anteriores. Si el chat todavía no existe
 // en la base (sql/007), queda solo "Llamar", el horario y la lista de reportes.
 
-export function SoporteLocal({ chat, lineas, hayNuevos, reportes, tab, telefono, nombre }: {
+export function SoporteLocal({ chat, lineas, hayNuevos, reportes, tab, telefono, nombre, soloLectura = false }: {
   chat: boolean;
   lineas: LineaSoporte[];
   hayNuevos: boolean;
@@ -16,6 +16,8 @@ export function SoporteLocal({ chat, lineas, hayNuevos, reportes, tab, telefono,
   tab: "abiertos" | "otros";
   telefono: string | null;
   nombre: string;
+  /** Un admin mirando con «Ver como tienda»: se ve la conversación, sin escribir ni marcar leído. */
+  soloLectura?: boolean;
 }) {
   const lista = tab === "abiertos" ? reportes.abiertos : reportes.otros;
   const llamar = telefono && (
@@ -27,7 +29,7 @@ export function SoporteLocal({ chat, lineas, hayNuevos, reportes, tab, telefono,
       <p className="lp-sub">Habla con la mesa de ayuda de DMC.</p>
       <div className="lp-sgrid">
         {chat ? (
-          <ChatSoporte lineas={lineas} hayNuevos={hayNuevos} nombre={nombre} llamar={llamar || null} />
+          <ChatSoporte lineas={lineas} hayNuevos={hayNuevos} nombre={nombre} llamar={llamar || null} soloLectura={soloLectura} />
         ) : (
           <section className="lp-card">
             <h3>Mesa de ayuda DMC</h3>

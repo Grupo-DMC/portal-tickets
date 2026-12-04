@@ -3,6 +3,7 @@ import { T } from "@/lib/db/esquema";
 import { ejecutor, type ContextoTransaccion } from "@/lib/db/ejecutor";
 import { num, sql } from "@/lib/data/sql";
 import type { Alcance } from "../portal";
+import { registrarAviso } from "./avisos-escritura";
 import { filtroTiendas, params } from "./db";
 
 // Las escrituras del portal del cliente y del portal de tienda sobre sus tickets.
@@ -24,7 +25,12 @@ import { filtroTiendas, params } from "./db";
 export class TicketNoEncontrado extends Error {}
 export class EstadoNoPermite extends Error {}
 
-/** Desde dónde se actúa: cambia el texto del evento, no los permisos. */
+/**
+ * Desde dónde se actúa: cambia el texto del evento y, desde la tienda, avisa en la
+ * campanita a las cuentas de la empresa (regla «local» de NT_RULES). Lo que hace una
+ * cuenta del portal del cliente no genera aviso: para ella es «tu actividad» y la
+ * campanita la arma con sus propios eventos. No cambia los permisos.
+ */
 export type Desde = "portal" | "tienda";
 
 type Fila = { id: string | number; estado: string };
@@ -61,16 +67,22 @@ export async function evento(tx: ContextoTransaccion, ticket: number, a: Alcance
   );
 }
 
-export async function comentarEnBd(a: Alcance, folio: string, texto: string): Promise<void> {
+async function avisarDeTienda(tx: ContextoTransaccion, ticket: number, a: Alcance, desde: Desde, texto: string) {
+  if (desde !== "tienda") return;
+  await registrarAviso(tx, { clienteId: a.clienteId, ticketId: ticket, regla: "local", texto, paraCuenta: null });
+}
+
+export async function comentarEnBd(a: Alcance, folio: string, texto: string, desde: Desde = "portal"): Promise<void> {
   await ejecutor().transaccion(async (tx) => {
     const t = await bloquear(tx, a, folio);
     if (t.estado === "CERRADO") throw new EstadoNoPermite("cerrado");
     await comentario(tx, t.id, a, texto);
     await evento(tx, t.id, a, "nota", `Comentario de ${a.nombre}`);
+    await avisarDeTienda(tx, t.id, a, desde, `${a.nombre} escribió en ${folio} desde la tienda`);
   });
 }
 
-export async function confirmarEnBd(a: Alcance, folio: string): Promise<void> {
+export async function confirmarEnBd(a: Alcance, folio: string, desde: Desde = "portal"): Promise<void> {
   await ejecutor().transaccion(async (tx) => {
     const t = await bloquear(tx, a, folio);
     if (t.estado !== "RESUELTO") throw new EstadoNoPermite(t.estado);
@@ -79,6 +91,7 @@ export async function confirmarEnBd(a: Alcance, folio: string): Promise<void> {
       [["id", sql.BigInt, t.id]],
     );
     await evento(tx, t.id, a, "cierre", `Cerrado. ${a.nombre} confirmó la solución`);
+    await avisarDeTienda(tx, t.id, a, desde, `${a.nombre} confirmó la solución de ${folio} desde la tienda`);
   });
 }
 
@@ -95,5 +108,6 @@ export async function reabrirEnBd(a: Alcance, folio: string, motivo: string, des
     );
     await comentario(tx, t.id, a, motivo);
     await evento(tx, t.id, a, "est", `Reabierto por ${a.nombre}${desde === "tienda" ? " desde la tienda" : ""}`);
+    await avisarDeTienda(tx, t.id, a, desde, `${a.nombre} reabrió ${folio} desde la tienda`);
   });
 }

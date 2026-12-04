@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { InicioLocal } from "@/components/dmc/local/inicio";
 import { armarInicio, type UltimoMensaje } from "@/lib/dmc/local";
-import { datosTienda } from "@/lib/dmc/servidor/tienda";
+import { datosTiendaVista } from "@/lib/dmc/servidor/tienda";
 import { leerMensajes } from "@/lib/dmc/servidor/soporte";
 
 export const metadata: Metadata = { title: { absolute: "Inicio · Portal del local" } };
 
 export default async function Pagina() {
-  const t = await datosTienda();
+  const t = await datosTiendaVista();
   if (t.sinSucursal) return null;
   const msgs = t.chat ? await leerMensajes(t.alcance) : [];
   const ult = msgs.at(-1);

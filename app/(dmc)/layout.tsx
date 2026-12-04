@@ -18,6 +18,13 @@ import "./estilos/11-mesa.css";
 import "./estilos/12-formulario-local.css";
 import "./estilos/13-responsivo.css";
 import "./estilos/14-correcciones.css";
+import "./estilos/15-mesa.css";
+import "./estilos/16-cuenta.css";
+import "./estilos/17-adjuntos.css";
+import "./estilos/18-avisos.css";
+import "./estilos/19-combo.css";
+import "./estilos/20-calendario.css";
+import "./estilos/21-vista.css";
 
 const outfit = Outfit({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-outfit", display: "swap" });
 const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-figtree", display: "swap" });

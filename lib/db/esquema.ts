@@ -14,7 +14,7 @@
 
 export const OBJETOS_POR_ESQUEMA = {
   clientes: ["cliente", "marca", "sucursal", "mall", "contacto", "contacto_cargo"],
-  seguridad: ["usuario", "usuario_rol", "rol", "rol_permiso", "usuario_foto", "usuario_cliente"],
+  seguridad: ["usuario", "usuario_rol", "rol", "rol_permiso", "usuario_foto", "usuario_cliente", "usuario_cliente_foto"],
   tecnico: ["tecnico", "visita", "visita_ejecucion", "catalogo_motivo", "schema_version"],
   // tickets.schema_version no se lista: su nombre choca con el de tecnico.
   tickets: [
@@ -23,7 +23,7 @@ export const OBJETOS_POR_ESQUEMA = {
     // tablas
     "equipo", "ticket_contador", "ticket", "ticket_tipo", "ticket_evento", "ticket_comentario", "ticket_adjunto",
     "cotizacion", "despacho", "credencial_local",
-    "usuario_perfil", "usuario_sucursal", "notificacion", "notificacion_lectura", "soporte_mensaje", "cliente_logo",
+    "usuario_perfil", "usuario_sucursal", "notificacion", "notificacion_lectura", "notificacion_preferencia", "notificacion_leida", "soporte_mensaje", "cliente_logo",
     // vistas
     "v_ticket", "v_ticket_comentario_cliente", "v_ticket_adjunto_cliente", "v_usuario_cliente",
     "v_estadistica_mes", "v_estadistica_tipo_falla", "v_estadistica_tienda",
@@ -58,7 +58,7 @@ export function calificado(objeto: Objeto): string {
 
 // Tablas de sys_clientes (esquema `portal`): de ellas salen el rol y las tiendas de
 // cada cuenta de cliente. Van aparte de OBJETOS_POR_ESQUEMA porque ese esquema no es
-// de este portal y sus «rol» y «rol_permiso» chocan con los de seguridad. Solo lectura.
+// de este portal y sus «rol» y «rol_permiso» chocan con los de seguridad. Solo lectura, salvo lo que escribe «Mi cuenta».
 export const PORTAL = {
   cuenta: "portal.cuenta",
   rol: "portal.rol",
@@ -66,6 +66,8 @@ export const PORTAL = {
   cuenta_region: "portal.cuenta_region",
   cuenta_sucursal: "portal.cuenta_sucursal",
   cuenta_token: "portal.cuenta_token",
+  /** Sesiones abiertas en sys_clientes: al cambiar la clave desde aquí se revocan. */
+  sesion: "portal.sesion",
 } as const;
 
 /**

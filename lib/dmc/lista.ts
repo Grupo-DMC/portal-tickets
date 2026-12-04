@@ -2,7 +2,7 @@
 // partir de la URL (?tab=&q=&tienda=…); la pantalla solo cambia la URL.
 // Funciones puras, iguales a tlBase / tlSorted del prototipo.
 
-import { ESTADOS, PRIOS, SLA_H, TIPOS, type Estado, type Prioridad, type TipoFalla } from "./catalogos";
+import { ESTADOS, PRIOS, SLA_H, type Estado, type Prioridad } from "./catalogos";
 import { DIA, normalizar } from "./formato";
 import { edadH, esPrueba, estadoOf, resueltoT, slaInfo, tiposTxt, type Ticket } from "./tickets";
 
@@ -23,20 +23,17 @@ export type ClaveOrden = "creado" | "sla" | "prio" | "id";
 export type Direccion = "asc" | "desc";
 
 export const POR_PAGINA = [20, 50, 100] as const;
-export const SIN_TECNICO = "__none";
 
+// Los datos de prueba ("ZZ Sucursal prueba" y similares) se ocultan siempre.
+// Los parámetros antiguos ?tec=, ?tipo= y ?prueba= se ignoran.
 export type FiltrosLista = {
   tab: Pestana;
   q: string;
   tienda: string;
-  tec: string;
-  tipos: TipoFalla[];
   prios: Prioridad[];
   sit: Situacion;
   desde: string;
   hasta: string;
-  /** Ocultar datos de prueba (por defecto sí). */
-  test: boolean;
   orden: ClaveOrden;
   dir: Direccion;
   pag: number;
@@ -44,7 +41,7 @@ export type FiltrosLista = {
 };
 
 export const FILTROS_INICIALES: FiltrosLista = {
-  tab: "todos", q: "", tienda: "", tec: "", tipos: [], prios: [], sit: "todas", desde: "", hasta: "", test: true,
+  tab: "todos", q: "", tienda: "", prios: [], sit: "todas", desde: "", hasta: "",
   orden: "creado", dir: "desc", pag: 1, por: 50,
 };
 
@@ -75,12 +72,9 @@ export function leerFiltros(e: Entrada): FiltrosLista {
     tab: PESTANAS.some(([k]) => k === tab) ? (tab as Pestana) : "todos",
     q: uno(e, "q").trim(),
     tienda: uno(e, "tienda"),
-    tec: uno(e, "tec"),
-    tipos: [...new Set(lista(e, "tipo"))].filter((k): k is TipoFalla => TIPOS.some((t) => t.k === k)),
     prios: [...new Set(lista(e, "prio"))].filter((k): k is Prioridad => k in PRIOS),
     sit: SITUACIONES.some(([k]) => k === sit) ? (sit as Situacion) : "todas",
     desde, hasta,
-    test: uno(e, "prueba") !== "1",
     orden: (["creado", "sla", "prio", "id"] as const).includes(orden as ClaveOrden) ? (orden as ClaveOrden) : "creado",
     dir: dir === "asc" ? "asc" : "desc",
     pag: Number.isFinite(pag) && pag > 0 ? pag : 1,
@@ -95,13 +89,10 @@ export function aQuery(f: FiltrosLista, cambios: Partial<FiltrosLista> = {}): st
   if (x.tab !== "todos") p.set("tab", x.tab);
   if (x.q) p.set("q", x.q);
   if (x.tienda) p.set("tienda", x.tienda);
-  if (x.tec) p.set("tec", x.tec);
-  if (x.tipos.length) p.set("tipo", x.tipos.join(","));
   if (x.prios.length) p.set("prio", x.prios.join(","));
   if (x.sit !== "todas") p.set("sit", x.sit);
   if (x.desde) p.set("desde", x.desde);
   if (x.hasta) p.set("hasta", x.hasta);
-  if (!x.test) p.set("prueba", "1");
   if (x.orden !== "creado" || x.dir !== "desc") p.set("orden", `${x.orden}:${x.dir}`);
   if (x.pag > 1) p.set("pag", String(x.pag));
   if (x.por !== 50) p.set("por", String(x.por));
@@ -123,11 +114,8 @@ export function filtrarBase(tickets: Ticket[], f: FiltrosLista, c: Contexto): Ti
   const d1 = f.desde ? Date.parse(`${f.desde}T00:00:00Z`) : null;
   const d2 = f.hasta ? Date.parse(`${f.hasta}T00:00:00Z`) + DIA - 1 : null;
   return tickets.filter((t) => {
-    if (f.test && esPrueba(t, c.nombreTienda(t.tienda))) return false;
+    if (esPrueba(t, c.nombreTienda(t.tienda))) return false;
     if (f.tienda && t.tienda !== f.tienda) return false;
-    if (f.tec && (f.tec === SIN_TECNICO ? t.tecnico : t.tecnico !== f.tec)) return false;
-    // Como el prototipo (y Reportes): se filtra por la falla principal.
-    if (f.tipos.length && !f.tipos.includes(t.tipo)) return false;
     if (f.prios.length && !f.prios.includes(t.prio)) return false;
     if (f.sit === "vigentes" && resueltoT(t, c.ahora)) return false;
     if (f.sit === "sla" && (resueltoT(t, c.ahora) || edadH(t, c.ahora) <= SLA_H)) return false;
@@ -176,13 +164,10 @@ export function aplicar(tickets: Ticket[], f: FiltrosLista, c: Contexto): Result
 export function chipsActivos(f: FiltrosLista, nombreTienda: (id: string) => string): [string, string][] {
   const c: [string, string][] = [];
   if (f.tienda) c.push(["tienda", `Tienda: ${nombreTienda(f.tienda)}`]);
-  if (f.tec) c.push(["tec", `Técnico: ${f.tec === SIN_TECNICO ? "Sin asignar" : f.tec}`]);
-  for (const k of f.tipos) c.push([`tipo:${k}`, TIPOS.find((t) => t.k === k)!.n]);
   for (const k of f.prios) c.push([`prio:${k}`, `Prioridad ${PRIOS[k].n.toLowerCase()}`]);
   if (f.sit !== "todas") c.push(["sit", SITUACIONES.find(([k]) => k === f.sit)![1]]);
   if (f.desde) c.push(["desde", `Desde ${f.desde.split("-").reverse().join("-")}`]);
   if (f.hasta) c.push(["hasta", `Hasta ${f.hasta.split("-").reverse().join("-")}`]);
-  if (!f.test) c.push(["test", "Con datos de prueba"]);
   return c;
 }
 
@@ -190,11 +175,9 @@ export function chipsActivos(f: FiltrosLista, nombreTienda: (id: string) => stri
 export function quitarChip(f: FiltrosLista, k: string): FiltrosLista {
   if (k === "__all") return { ...FILTROS_INICIALES, orden: f.orden, dir: f.dir, por: f.por };
   const x = { ...f, pag: 1 };
-  if (k.startsWith("tipo:")) x.tipos = f.tipos.filter((t) => t !== k.slice(5));
-  else if (k.startsWith("prio:")) x.prios = f.prios.filter((t) => t !== k.slice(5));
+  if (k.startsWith("prio:")) x.prios = f.prios.filter((t) => t !== k.slice(5));
   else if (k === "sit") x.sit = "todas";
-  else if (k === "test") x.test = true;
-  else if (k === "tienda" || k === "tec" || k === "desde" || k === "hasta") x[k] = "";
+  else if (k === "tienda" || k === "desde" || k === "hasta") x[k] = "";
   return x;
 }
 

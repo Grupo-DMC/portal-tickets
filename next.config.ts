@@ -1,14 +1,22 @@
 import type { NextConfig } from "next";
+import { origenR2 } from "./lib/adjuntos/r2-config";
 
 const isDev = process.env.NODE_ENV !== "production";
+
+// Con Cloudflare R2, el navegador sube los archivos directo allí y los ve desde allí:
+// se permite SOLO el host de la cuenta configurada. Se evalúa al compilar.
+const r2 = origenR2(process.env);
+const conR2 = r2 ? ` ${r2}` : "";
 
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob:${conR2}`,
+  // Sin media-src, default-src bloquea la vista previa (blob:) de los videos.
+  `media-src 'self' blob:${conR2}`,
   "font-src 'self' data:",
-  "connect-src 'self'",
+  `connect-src 'self'${conR2}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

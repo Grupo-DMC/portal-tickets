@@ -5,7 +5,8 @@ import { esRolDeTienda, telefonoNacional } from "@/lib/cuenta-portal";
 import { estadoDeBd, prioridadDeBd, tipoDeBd } from "../codigos";
 import type { TipoFalla } from "../catalogos";
 import type { Alcance, DatosCliente, Persona, Visita } from "../portal";
-import { ahoraSantiago } from "../formato";
+import { CIERRE_H } from "../catalogos";
+import { H, ahoraSantiago } from "../formato";
 import type { Equipo, Ticket } from "../tickets";
 
 // Lecturas del portal del cliente y del portal de tienda en DMC_Core. SOLO LECTURA.
@@ -48,7 +49,25 @@ interface FilaTicket {
   creado_en: Date; actualizado_en: Date; asignado_en: Date | null; resuelto_en: Date | null; cerrado_en: Date | null;
   visita_en: Date | null; solucion: string | null; anterior: string | null;
   autor: string | null; rol_autor: string | null; cerrado_por: string | null; desde: string | null;
+  /** Autor del último evento 'cierre': "Sistema" en el cierre automático de las 72 h (mesa-cierre.ts). */
+  cierre_autor?: string | null;
 }
+/** AUTOR_CIERRE_AUTOMATICO de mesa-cierre.ts: el evento lo firma "Sistema". */
+const SISTEMA = "Sistema";
+
+/**
+ * ¿El cierre guardado es el automático de las 72 h? Desde que la mesa lo persiste, el
+ * ticket queda CERRADO con cerrado_en = resuelto_en + 72 h y un evento 'cierre' de
+ * "Sistema", sin cuenta. Debe verse igual que antes de guardarse: "Cerrado
+ * automáticamente", no "Cerrado por DMC".
+ */
+export function cierreAutomatico(f: Pick<FilaTicket, "cerrado_por" | "cierre_autor" | "cerrado_en" | "resuelto_en">): boolean {
+  if (f.cerrado_por || f.cerrado_en == null) return false;
+  if (f.cierre_autor === SISTEMA) return true;
+  // Sin el evento (cerrado antes de registrarlo): la fecha exacta de las 72 h lo delata.
+  return !f.cierre_autor && f.resuelto_en != null && ms(f.cerrado_en)! - ms(f.resuelto_en)! === CIERRE_H * H;
+}
+
 interface FilaVisita {
   folio: string; sucursal_id: string | number; fecha: string; hora: string | null; estado: string;
   motivo: string; trabajo: string; tecnico: string; ticket: string | null;
@@ -79,12 +98,15 @@ export async function leerDatosCliente(a: Alcance): Promise<DatosCliente> {
               t.prioridad_codigo AS prioridad, t.estado_codigo AS estado, t.descripcion,
               t.contacto_nombre, t.contacto_telefono, tec.nombre_completo AS tecnico,
               t.creado_en, t.actualizado_en, t.asignado_en, t.resuelto_en, t.cerrado_en,
-              (SELECT MIN(ev.creado_en) FROM ${T.ticket_evento} ev WHERE ev.ticket_id = t.id AND ev.tipo = 'visita') AS visita_en,
+              -- La visita más reciente: tras una reapertura y una nueva visita, la que cuenta es la nueva.
+              (SELECT MAX(ev.creado_en) FROM ${T.ticket_evento} ev WHERE ev.ticket_id = t.id AND ev.tipo = 'visita') AS visita_en,
               t.solucion, ant.folio AS anterior,
               uc.nombre AS autor, pr.codigo AS rol_autor, t.desde,
               (SELECT TOP 1 uc2.nombre FROM ${T.ticket_evento} ev2
                  JOIN ${T.usuario_cliente} uc2 ON uc2.id = ev2.usuario_cliente_id
-                WHERE ev2.ticket_id = t.id AND ev2.tipo = 'cierre' ORDER BY ev2.id DESC) AS cerrado_por
+                WHERE ev2.ticket_id = t.id AND ev2.tipo = 'cierre' ORDER BY ev2.id DESC) AS cerrado_por,
+              (SELECT TOP 1 ev3.autor FROM ${T.ticket_evento} ev3
+                WHERE ev3.ticket_id = t.id AND ev3.tipo = 'cierre' ORDER BY ev3.id DESC) AS cierre_autor
          FROM ${T.ticket} t
          JOIN ${T.sucursal} s ON s.id = t.sucursal_id
          LEFT JOIN ${T.equipo} e ON e.id = t.equipo_id
@@ -149,6 +171,7 @@ export async function leerDatosCliente(a: Alcance): Promise<DatosCliente> {
       resuelto,
       cerrado: ms(f.cerrado_en),
       cerradoPor: f.cerrado_por,
+      cierreAuto: cierreAutomatico(f),
       estadoFijo: estado,
       actualizado: ms(f.actualizado_en) ?? undefined,
       solucion: f.solucion,
@@ -192,7 +215,7 @@ export async function leerDatosCliente(a: Alcance): Promise<DatosCliente> {
 
 interface FilaComentario { origen: string; autor_nombre: string; texto: string; creado_en: Date; autor_id: string | number | null; rol_autor: string | null }
 interface FilaEvento { tipo: string; titulo: string; creado_en: Date }
-interface FilaAdjunto { nombre: string }
+interface FilaAdjunto { id: string | number; nombre: string; mime: string }
 
 /**
  * Conversación, eventos y adjuntos de UN ticket, ya verificado como del cliente.
@@ -222,7 +245,7 @@ export async function leerDetalleTicket(a: Alcance, folio: string): Promise<Pick
          JOIN ${T.sucursal} s ON s.id = t.sucursal_id
         WHERE ev.ticket_id = @ticket AND s.cliente_id = @cliente AND ev.tipo IN ('est') ORDER BY ev.creado_en, ev.id`, pi),
     consultaCon<FilaAdjunto>(
-      `/* q:ticket.adjuntos */ SELECT a.nombre FROM ${T.v_ticket_adjunto_cliente} a
+      `/* q:ticket.adjuntos */ SELECT a.id, a.nombre, a.mime FROM ${T.v_ticket_adjunto_cliente} a
         WHERE a.ticket_id = @ticket AND a.cliente_id = @cliente AND a.comentario_id IS NULL ORDER BY a.id`, pi),
   ]);
   return {
@@ -235,6 +258,6 @@ export async function leerDetalleTicket(a: Alcance, folio: string): Promise<Pick
       propio: c.autor_id != null && num(c.autor_id) === a.cuentaId,
     })),
     eventos: ev.map((e) => ({ fecha: ms(e.creado_en)!, txt: e.titulo })),
-    adjuntos: adj.map((x) => x.nombre),
+    adjuntos: adj.map((x) => ({ id: num(x.id), nombre: x.nombre, mime: x.mime ?? "" })),
   };
 }

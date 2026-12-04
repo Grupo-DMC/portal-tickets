@@ -1,0 +1,32 @@
+/* «Ver como» de la mesa de ayuda: franja fija arriba mientras un admin mira el portal
+   de un cliente o de una tienda (components/dmc/barra-vista.tsx). Solo lectura. */
+:root{--vb-h:36px}
+.vb{position:fixed;top:0;left:0;right:0;z-index:70;height:var(--vb-h);display:flex;align-items:center;justify-content:center;gap:14px;padding:0 16px;background:var(--purple-deep);color:#fff;font-size:13px;box-shadow:0 2px 10px rgba(35,26,41,.18)}
+.vb-t{margin:0;display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vb-t b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.vb-dot{width:8px;height:8px;border-radius:50%;background:var(--amber-bar);flex:none}
+.vb-ro{flex:none;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.14);color:var(--lilac);font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.vb-x{flex:none;height:26px;padding:0 12px;border-radius:7px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-size:12px;font-weight:600}
+.vb-x:hover{background:rgba(255,255,255,.12)}
+.vb-x:disabled{opacity:.6;cursor:default}
+
+/* Con la franja, todo lo que se pega arriba baja su alto. */
+body:has(.vb){padding-top:var(--vb-h)}
+body:has(.vb) .side{top:var(--vb-h);height:calc(100dvh - var(--vb-h))}
+body:has(.vb) .top,body:has(.vb) .lp-top{top:var(--vb-h)}
+
+/* Aviso en lugar de un formulario (reportar, comentar, chat, Mi cuenta). */
+.vb-aviso{padding:14px 16px;border-radius:12px;border:1px dashed var(--lilac);background:var(--lilac-soft);color:var(--purple-deep);font-size:13px;line-height:1.5}
+.vb-aviso b{display:block;margin-bottom:2px}
+
+@media (max-width:640px){
+  .vb{justify-content:space-between;gap:8px;padding:0 10px}
+  .vb-ro{display:none}
+}
+@media (max-width:900px){
+  body:has(.vb) .side{height:auto;bottom:0}
+}
+
+/* Mesa de ayuda, lista de clientes: «Ver como cliente» y «Ver como tienda». */
+.ad-ver{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ad-ver select.input{width:auto;max-width:190px;height:32px;padding:0 8px;border-radius:8px;font-size:13px}

@@ -10,6 +10,7 @@ import type { MensajeSoporte } from "../local";
 import { datosDe } from "./datos";
 import { filtroTiendas, params } from "./db";
 import { contarSinLeer, hayChat, leerMensajes } from "./soporte";
+import { alcanceVista, leerVista, sesionVista, type InfoVista } from "./vista";
 
 // Puerta única a los datos del portal de tienda (/local), solo para cuentas
 // CLIENTE_TIENDA.
@@ -41,7 +42,11 @@ export interface Sucursal { id: number; nombre: string }
 
 /** Las tiendas activas de la cuenta, de la base (cliente de la sesión + asignación). */
 export async function sucursalesDe(s: Pick<SesionTienda, "clienteId" | "usuario">): Promise<Sucursal[]> {
-  const a = { clienteId: s.clienteId, cuentaId: s.usuario.idReal, sucursales: s.usuario.sucursales } as Alcance;
+  return tiendasActivas({ clienteId: s.clienteId, cuentaId: s.usuario.idReal, sucursales: s.usuario.sucursales } as Alcance);
+}
+
+/** Las tiendas activas dentro de un alcance. */
+export async function tiendasActivas(a: Alcance): Promise<Sucursal[]> {
   const f = await consultaCon<{ id: string | number; nombre: string }>(
     `/* q:local.sucursales */ SELECT s.id, s.nombre FROM ${T.sucursal} s
       WHERE s.cliente_id = @cliente AND s.activo = 1 ${filtroTiendas(a)} ORDER BY s.nombre`,
@@ -80,6 +85,34 @@ export const datosTienda = cache(async function datosTienda(): Promise<DatosTien
   const alcance = alcanceTienda(sesion, elegida.id);
   const [datos, chat] = await Promise.all([datosDe(alcance), hayChat()]);
   return { sesion, sinSucursal: false, tiendas, elegida, alcance, datos, chat, sinLeer: chat ? await contarSinLeer(alcance) : 0 };
+});
+
+/** Lo de datosTienda más la vista: null con la cuenta real; con valor, un admin mirando (solo lectura). */
+export type DatosTiendaVista = DatosTienda & { vista: InfoVista | null };
+
+/**
+ * Para las LECTURAS del portal de tienda (layout y páginas): lo mismo que datosTienda o,
+ * si un admin entró con «Ver como tienda» (lib/dmc/servidor/vista.ts), los datos de ESA
+ * tienda, como los ve su encargado, sin cuenta y solo con permisos de ver. Sin vista
+ * válida se comporta EXACTAMENTE como datosTienda (incluida la redirección por rol).
+ * Las Server Actions NO la usan: escriben solo con datosTienda / exigirTienda.
+ */
+export const datosTiendaVista = cache(async function datosTiendaVista(): Promise<DatosTiendaVista> {
+  const v = await leerVista();
+  if (!v) return { ...(await datosTienda()), vista: null };
+  // Una vista de cliente que abre /local vuelve al portal del cliente.
+  if (v.carga.modo !== "tienda") redirect("/portal");
+  const sesion = sesionVista(v);
+  const alcance = alcanceVista(v);
+  // La tienda se vuelve a buscar: si la dieron de baja o no es de ese cliente, no se muestra nada.
+  const [tiendas, datos, chat] = await Promise.all([tiendasActivas(alcance), datosDe(alcance), hayChat()]);
+  const info: InfoVista = { modo: "tienda", nombreCliente: datos.empresa.nombre, nombreSucursal: tiendas[0]?.nombre ?? datos.tiendas[0]?.nombre };
+  const elegida = tiendas.find((t) => t.id === alcance.sucursalId);
+  if (!elegida) return { sesion, sinSucursal: true, tiendas: [], vista: info };
+  return {
+    sesion, sinSucursal: false, tiendas: [elegida], elegida, alcance, datos, chat,
+    sinLeer: chat ? await contarSinLeer(alcance) : 0, vista: info,
+  };
 });
 
 /** La conversación con soporte (solo si el chat existe). */

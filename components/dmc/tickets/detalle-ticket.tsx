@@ -6,7 +6,10 @@ import { useEffect, useRef, useState, useTransition, type FormEvent } from "reac
 import { comentarAction, confirmarAction, reabrirAction } from "@/app/actions/portal-tickets";
 import type { Detalle } from "@/lib/dmc/detalle";
 import { plural } from "@/lib/dmc/formato";
+import { ListaAdjuntos } from "../adjuntos";
+import { NuevaSolicitud, useNuevaSolicitud, type DatosSolicitud, type InicialSolicitud } from "../solicitud/nueva-solicitud";
 import { useToast } from "../toast";
+import { useResumenRapido, type DatosResumen } from "./resumen-rapido";
 
 // Detalle del ticket (#ticket-{id}). Todo llega calculado del servidor; aquí
 // solo viven los formularios: comentar, confirmar la solución y reabrir.
@@ -48,9 +51,22 @@ function Anillo({ pct, color, grande, chico }: { pct: number; color: string; gra
 
 export type NavDetalle = { pos: number; total: number; prev: string | null; next: string | null; volver: string; q: string };
 
-export function DetalleTicket({ d, nav }: { d: Detalle; nav: NavDetalle }) {
+export function DetalleTicket({ d, nav, solicitud, similar, resumen, soloLectura = false }: {
+  d: Detalle;
+  nav: NavDetalle;
+  solicitud: DatosSolicitud;
+  /** "Crear solicitud similar": misma tienda, fallas y prioridad. */
+  similar: InicialSolicitud;
+  /** Los tickets del historial y el anterior, para su resumen rápido. */
+  resumen: DatosResumen;
+  /** Un admin mirando con «Ver como cliente»: sin comentar, confirmar ni reabrir. */
+  soloLectura?: boolean;
+}) {
   const router = useRouter();
   const toast = useToast();
+  const ns = useNuevaSolicitud();
+  const rr = useResumenRapido(resumen);
+  const verRef = (id: string) => { if (!rr.ver(id)) router.push(`/portal/tickets/${id}`); };
   const [pendiente, transicion] = useTransition();
   const [reabrir, setReabrir] = useState(false);
   const [errCm, setErrCm] = useState("");
@@ -98,7 +114,9 @@ export function DetalleTicket({ d, nav }: { d: Detalle; nav: NavDetalle }) {
   };
 
   let acciones;
-  if (d.abierto) {
+  if (soloLectura) {
+    acciones = null;
+  } else if (d.abierto) {
     acciones = (
       <button type="button" className="btn-out" onClick={() => { cm.current?.scrollIntoView({ behavior: "smooth", block: "center" }); cm.current?.focus({ preventScroll: true }); }}>
         <Ic d={P.chat} />Comentar
@@ -112,7 +130,7 @@ export function DetalleTicket({ d, nav }: { d: Detalle; nav: NavDetalle }) {
       </>
     );
   } else {
-    acciones = <button type="button" className="btn-out" onClick={() => toast("El formulario de nueva solicitud llega en el próximo paso")}><Ic d={P.plus} />Crear solicitud similar</button>;
+    acciones = solicitud.puede ? <button type="button" className="btn-out" onClick={() => ns.abrir(similar)}><Ic d={P.plus} />Crear solicitud similar</button> : null;
   }
 
   return (
@@ -181,7 +199,7 @@ export function DetalleTicket({ d, nav }: { d: Detalle; nav: NavDetalle }) {
             <div className="td-box-h"><h2 id="tdDescT">Lo que se reportó</h2></div>
             <p className="td-quote">{d.desc.txt}</p>
             {d.desc.hit && <span className="td-note" style={{ marginLeft: 34 }}><Ic d={P.shield} />Ocultamos una credencial de este texto</span>}
-            {d.adjuntos.length > 0 && <div className="td-files">{d.adjuntos.map((f) => <span key={f}><Ic d={P.file} />{f}</span>)}</div>}
+            <ListaAdjuntos adjuntos={d.adjuntos} />
             <div className="td-by"><span className="av">{d.autor.av}</span>{d.autor.txt}</div>
           </section>
 
@@ -202,7 +220,9 @@ export function DetalleTicket({ d, nav }: { d: Detalle; nav: NavDetalle }) {
                 );
               })}
             </ol>
-            {d.cerrado ? (
+            {soloLectura ? (
+              <p className="vb-aviso"><b>Solo lectura</b>Estás viendo el portal como el cliente: no puedes comentar, confirmar ni reabrir.</p>
+            ) : d.cerrado ? (
               <p className="td-closed">El ticket está cerrado. Si el problema vuelve, crea una solicitud similar.</p>
             ) : (
               <form onSubmit={comentar} noValidate>
@@ -266,7 +286,7 @@ export function DetalleTicket({ d, nav }: { d: Detalle; nav: NavDetalle }) {
             {d.historial.length ? (
               <ul className="td-hist">
                 {d.historial.map((h) => (
-                  <li key={h.id}><button type="button" onClick={() => router.push(`/portal/tickets/${h.id}`)}><b>{h.id}</b><span>{h.txt}</span><span className={`pill st-${h.estado}`}>{h.estadoN}</span></button></li>
+                  <li key={h.id}><button type="button" onClick={() => verRef(h.id)}><b>{h.id}</b><span>{h.txt}</span><span className={`pill st-${h.estado}`}>{h.estadoN}</span></button></li>
                 ))}
               </ul>
             ) : <p className="td-hist-none">{d.historialVacio}</p>}
@@ -276,12 +296,14 @@ export function DetalleTicket({ d, nav }: { d: Detalle; nav: NavDetalle }) {
             <div className="td-card">
               <h3>Ticket anterior</h3>
               <ul className="td-hist">
-                <li><button type="button" onClick={() => router.push(`/portal/tickets/${d.anterior!.id}`)}><b>{d.anterior.id}</b><span>{d.anterior.txt}</span><span className={`pill st-${d.anterior.estado}`}>{d.anterior.estadoN}</span></button></li>
+                <li><button type="button" onClick={() => verRef(d.anterior!.id)}><b>{d.anterior.id}</b><span>{d.anterior.txt}</span><span className={`pill st-${d.anterior.estado}`}>{d.anterior.estadoN}</span></button></li>
               </ul>
             </div>
           )}
         </aside>
       </div>
+      {rr.hoja}
+      {solicitud.puede && <NuevaSolicitud datos={solicitud} estado={ns.estado} onCerrar={ns.cerrar} />}
     </div>
   );
 }

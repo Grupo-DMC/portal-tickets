@@ -115,12 +115,12 @@ describe("ejecutor.leer · cliente declarado para la seguridad por fila", () => 
 
   it("antepone el contexto con el cliente de la consulta, y la consulta queda intacta", async () => {
     const r = await pedir("SELECT 1 AS n WHERE @cliente = 4", [["cliente", sql.BigInt, 4]]);
-    expect(r.texto).toMatch(/^EXEC sp_set_session_context[^\n]+@__cliente;\nEXEC sp_set_session_context[^\n]+@__modo;\nSELECT 1 AS n/);
-    expect(r.entradas).toEqual({ __cliente: 4, __modo: null, cliente: 4 });
+    expect(r.texto).toMatch(/^EXEC sp_set_session_context[^\n]+@__cliente;\nEXEC sp_set_session_context[^\n]+@__modo;\nEXEC sp_set_session_context[^\n]+@__admin;\nSELECT 1 AS n/);
+    expect(r.entradas).toEqual({ __cliente: 4, __modo: null, __admin: null, cliente: 4 });
   });
 
   it("la identificación del login declara el modo login", async () => {
-    expect((await pedir("SELECT 1 AS n", [], { login: true })).entradas).toEqual({ __cliente: null, __modo: "login" });
+    expect((await pedir("SELECT 1 AS n", [], { login: true })).entradas).toEqual({ __cliente: null, __modo: "login", __admin: null });
   });
 
   it("el guardia de solo lectura sigue revisando la consulta, no el contexto", async () => {

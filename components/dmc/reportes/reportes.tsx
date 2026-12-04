@@ -6,6 +6,7 @@ import { useTransition } from "react";
 import { dmy, plural } from "@/lib/dmc/formato";
 import type { analizar, informesMensuales, FiltrosRp, ClaveOrdenRp } from "@/lib/dmc/reportes";
 import { PERIODOS } from "@/lib/dmc/reportes";
+import { Combo } from "../combo";
 import { Menu } from "../controles";
 import { useToast } from "../toast";
 
@@ -104,15 +105,11 @@ export function Reportes({ a, meses }: { a: Analisis; meses: Mes[] }) {
             {PERIODOS.map((n) => <button key={n} type="button" role="radio" aria-checked={f.per === n} onClick={() => ir({ per: n })}>{n} meses</button>)}
           </div>
           <label className="sr" htmlFor="rpZona">Zona</label>
-          <select className="input rp-sel" id="rpZona" value={f.zona} onChange={(e) => ir({ zona: e.target.value, tienda: "" })}>
-            <option value="">Todas las zonas</option>
-            {a.zonas.map((z) => <option key={z}>{z}</option>)}
-          </select>
+          <Combo className="input rp-sel" id="rpZona" etiqueta="Zona" valor={f.zona} onCambiar={(zona) => ir({ zona, tienda: "" })}
+            opciones={[{ valor: "", texto: "Todas las zonas" }, ...a.zonas.map((z) => ({ valor: z, texto: z }))]} />
           <label className="sr" htmlFor="rpTienda">Tienda</label>
-          <select className="input rp-sel" id="rpTienda" value={f.tienda} onChange={(e) => ir({ tienda: e.target.value })}>
-            <option value="">{f.zona ? "Todas las tiendas de la zona" : "Todas las tiendas"}</option>
-            {a.tiendasZ.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
-          </select>
+          <Combo className="input rp-sel" id="rpTienda" etiqueta="Tienda" valor={f.tienda} onCambiar={(tienda) => ir({ tienda })}
+            opciones={[{ valor: "", texto: f.zona ? "Todas las tiendas de la zona" : "Todas las tiendas" }, ...a.tiendasZ.map((t) => ({ valor: t.id, texto: t.nombre }))]} />
         </div>
 
         <div className="tk-kpis rp-kpis">

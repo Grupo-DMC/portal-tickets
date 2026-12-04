@@ -1,4 +1,5 @@
 import "server-only";
+import { leerR2 } from "@/lib/adjuntos/r2-config";
 
 // Lectura y validación de las variables de entorno del servidor.
 // Nada de aquí puede llevar prefijo NEXT_PUBLIC_: son secretos de servidor.
@@ -59,9 +60,9 @@ export function exigirConexionSql(): void {
 }
 
 /**
- * Carpeta donde se guardan los adjuntos (fotos y videos de los reportes). Ruta
- * absoluta, fuera del repositorio. Para pasar a un servicio en la nube se cambia
- * la implementación de lib/adjuntos/almacen.ts, no las pantallas.
+ * Carpeta donde se guardan los adjuntos (fotos y videos de los reportes) cuando no se
+ * usa Cloudflare R2 (variables R2_*, ver lib/adjuntos/almacen.ts). Ruta absoluta,
+ * fuera del repositorio.
  */
 export function carpetaAdjuntos(): string {
   return envObligatoria("ADJUNTOS_DIR", "Es la carpeta (ruta absoluta) donde se guardan las fotos y videos de los reportes.");
@@ -97,7 +98,11 @@ export function problemasDeEntorno(): string[] {
   for (const v of VARIABLES_BD_OBLIGATORIAS) {
     if (!env(v)) problemas.push(`Falta ${v}.`);
   }
-  if (!env("ADJUNTOS_DIR")) problemas.push("Falta ADJUNTOS_DIR (carpeta de las fotos y videos de los reportes).");
+  const r2 = leerR2(process.env);
+  if (r2.estado === "mal") problemas.push(...r2.problemas);
+  if (r2.estado === "sin" && !env("ADJUNTOS_DIR")) {
+    problemas.push("Falta ADJUNTOS_DIR (carpeta de las fotos y videos de los reportes), o configura Cloudflare R2 con las variables R2_*.");
+  }
   for (const v of ["DB_PORT", "DB_POOL_MAX", "DB_POOL_IDLE_MS", "DB_CONNECT_TIMEOUT_MS", "DB_REQUEST_TIMEOUT_MS"]) {
     try {
       envNumero(v, 1);
