@@ -34,11 +34,13 @@ export interface ContextoTransaccion {
 export interface OpcionesLectura {
   /** Búsqueda de la cuenta al ingresar: todavía no se sabe de qué cliente es (ver contexto.ts). */
   login?: boolean;
+  /** Mesa de ayuda: ve todos los clientes. SOLO después de exigirAdmin (ver contexto.ts). */
+  admin?: boolean;
 }
 
 export interface Ejecutor {
   leer<T = Record<string, unknown>>(texto: string, params?: Parametro[], opciones?: OpcionesLectura): Promise<T[]>;
-  transaccion<R>(fn: (tx: ContextoTransaccion) => Promise<R>): Promise<R>;
+  transaccion<R>(fn: (tx: ContextoTransaccion) => Promise<R>, opciones?: Pick<OpcionesLectura, "admin">): Promise<R>;
 }
 
 const INTENTOS_DE_LECTURA = 3;
@@ -64,7 +66,7 @@ const real: Ejecutor = {
   async leer<T>(texto: string, params: Parametro[] = [], opciones: OpcionesLectura = {}): Promise<T[]> {
     exigirSoloLectura(texto);
     // El contexto se antepone DESPUÉS del guardia: es texto fijo del portal, no de la consulta.
-    const contexto = contextoDe(params, opciones.login);
+    const contexto = contextoDe(params, opciones.login, opciones.admin);
     let ultimo: unknown;
     for (let intento = 0; intento < INTENTOS_DE_LECTURA; intento++) {
       try {
@@ -82,7 +84,7 @@ const real: Ejecutor = {
     throw traducir("db.leer", ultimo);
   },
 
-  async transaccion<R>(fn: (tx: ContextoTransaccion) => Promise<R>): Promise<R> {
+  async transaccion<R>(fn: (tx: ContextoTransaccion) => Promise<R>, opciones: Pick<OpcionesLectura, "admin"> = {}): Promise<R> {
     let tx: sql.Transaction | null = null;
     let ultimo: unknown;
     for (let intento = 0; intento < 2 && !tx; intento++) {
@@ -102,13 +104,13 @@ const real: Ejecutor = {
     const abierta = tx;
     try {
       // La conexión viene del pool: se borra lo que haya declarado la petición anterior.
-      const limpio = contextoDe([]);
+      const limpio = contextoDe([], false, opciones.admin);
       await pedir(new sql.Request(abierta), limpio.params).query(limpio.texto);
       const resultado = await fn({
         async consultar<T>(texto: string, params: Parametro[] = []) {
           exigirEscrituraAcotada(texto);
           // Solo una sentencia con @cliente cambia el contexto; las demás de la transacción lo conservan.
-          const contexto = clienteDe(params) === null ? { texto: "", params: [] } : contextoDe(params);
+          const contexto = clienteDe(params) === null ? { texto: "", params: [] } : contextoDe(params, false, opciones.admin);
           const r = await pedir(new sql.Request(abierta), [...contexto.params, ...params]).query<T>(contexto.texto + texto);
           return r.recordset ?? [];
         },

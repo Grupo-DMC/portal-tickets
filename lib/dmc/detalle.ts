@@ -1,6 +1,7 @@
 // Detalle del ticket (#ticket-{id}) armado en el servidor, como renderTicket del
 // prototipo. Devuelve solo textos y números: la pantalla no calcula nada.
 
+import type { AdjuntoVista } from "./adjunto-vista";
 import { CIERRE_H, ESTADOS, PRIOS, SLA_H, type Estado } from "./catalogos";
 import { dmy, durFmt, etiquetaDiaChat, fechaLarga, H, haceCorto, hm, pad, stamp, telFmt } from "./formato";
 import { equipoDe, lugarDe } from "./portal";
@@ -30,7 +31,7 @@ export type Detalle = {
   gauge: { pct: number; color: string; grande: string; chico: string; titulo: string; linea: string };
   solucion: null | { pregunta: boolean; texto: string; pie: string };
   desc: { txt: string; hit: boolean };
-  adjuntos: string[];
+  adjuntos: AdjuntoVista[];
   autor: { av: string; txt: string };
   chat: LineaChat[];
   nMsg: number;

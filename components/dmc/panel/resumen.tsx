@@ -90,7 +90,7 @@ function Contenido({ t, tienda, ahora, usuario, solucion, prueba }: {
     asignado: ["usuario", "Técnico asignado", `${t.tecnico} tiene el ticket y coordina la visita con la tienda.`],
     en_visita: ["tienda", "Técnico en la tienda", `${t.tecnico} está revisando el equipo en ${tienda.nombre}.`],
     resuelto: ["check", "Resuelto, falta tu confirmación", `Confírmalo o reábrelo desde el detalle. Si no respondes, se cierra solo el ${t.resuelto ? stamp(t.resuelto + CIERRE_H * H) : ""}.`],
-    cerrado: ["check", "Ticket cerrado", `Se cerró el ${cierre ? stamp(cierre) : ""} automáticamente, sin reclamos.`],
+    cerrado: ["check", "Ticket cerrado", `Se cerró el ${cierre ? stamp(cierre) : ""}${t.cerradoPor ? ` con la confirmación de ${t.cerradoPor}` : t.cerrado != null && !t.cierreAuto ? " por DMC" : " automáticamente, sin reclamos"}.`],
   };
   const [icono, titulo, detalle] = AHORA_TXT[estado];
   const vence = t.creado + SLA_H * H;

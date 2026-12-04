@@ -3,14 +3,14 @@ import { SoporteLocal } from "@/components/dmc/local/soporte";
 import { telefonoSoporte } from "@/lib/env";
 import { conversacionSoporte, reportesDeSoporte } from "@/lib/dmc/local";
 import { leerMensajes } from "@/lib/dmc/servidor/soporte";
-import { datosTienda } from "@/lib/dmc/servidor/tienda";
+import { datosTiendaVista } from "@/lib/dmc/servidor/tienda";
 
 export const metadata: Metadata = { title: "Soporte" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function Pagina({ searchParams }: Props) {
-  const t = await datosTienda();
+  const t = await datosTiendaVista();
   if (t.sinSucursal) return null;
   const sp = await searchParams;
   const msgs = t.chat ? await leerMensajes(t.alcance) : [];
@@ -19,6 +19,7 @@ export default async function Pagina({ searchParams }: Props) {
       chat={t.chat}
       lineas={conversacionSoporte(msgs, t.datos.ahora)}
       hayNuevos={t.sinLeer > 0}
+      soloLectura={!!t.vista}
       reportes={reportesDeSoporte(t.datos, String(t.elegida.id))}
       tab={sp.sop === "otros" ? "otros" : "abiertos"}
       telefono={telefonoSoporte()}

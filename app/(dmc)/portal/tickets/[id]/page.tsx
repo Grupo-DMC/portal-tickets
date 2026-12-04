@@ -4,7 +4,9 @@ import { armarDetalle } from "@/lib/dmc/detalle";
 import { aplicar, leerFiltros } from "@/lib/dmc/lista";
 import { sinPrueba } from "@/lib/dmc/metricas";
 import { contexto } from "@/lib/dmc/portal";
-import { datosPortal, ticketDe } from "@/lib/dmc/servidor/datos";
+import { datosPortalVista, ticketDe } from "@/lib/dmc/servidor/datos";
+import { datosSolicitud } from "@/lib/dmc/servidor/tienda-solicitud";
+import { tiposOf } from "@/lib/dmc/tickets";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -20,7 +22,7 @@ export default async function Pagina({ params, searchParams }: Props) {
   const { id } = await params;
   const folio = decodeURIComponent(id);
   const sp = await searchParams;
-  const { sesion, alcance, datos } = await datosPortal();
+  const { sesion, alcance, datos, vista } = await datosPortalVista();
   // 404 si el folio no es de la empresa (o de las tiendas) de la sesión.
   const t = await ticketDe(alcance, datos, folio);
   const c = contexto(datos);
@@ -41,6 +43,13 @@ export default async function Pagina({ params, searchParams }: Props) {
     <DetalleTicket
       d={detalle}
       nav={{ pos: i, total: lista.length, prev: lista[i - 1]?.id ?? null, next: lista[i + 1]?.id ?? null, volver: q ? `?${q}` : "", q }}
+      solicitud={datosSolicitud(sesion, datos)}
+      soloLectura={!!vista}
+      similar={{ tienda: t.tienda, tipos: tiposOf(t), prio: t.prio, desc: `Vuelve a fallar (antes ${t.id}). `, anterior: t.id }}
+      resumen={{
+        tickets: datos.tickets.filter((x) => x.id !== t.id && (detalle.historial.some((h) => h.id === x.id) || x.id === detalle.anterior?.id)),
+        tiendas: datos.tiendas, ahora: datos.ahora, usuario: sesion.usuario.nombre,
+      }}
     />
   );
 }

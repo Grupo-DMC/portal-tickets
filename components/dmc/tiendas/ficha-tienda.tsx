@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { plural } from "@/lib/dmc/formato";
 import type { Ficha } from "@/lib/dmc/tiendas";
-import { useToast } from "../toast";
+import { NuevaSolicitud, useNuevaSolicitud, type DatosSolicitud } from "../solicitud/nueva-solicitud";
+import { useResumenRapido, type DatosResumen } from "../tickets/resumen-rapido";
 
 // Ficha de la tienda (#tienda-{id}). Pestañas, filtro por equipo y "mostrar
 // más" son solo de vista: los datos llegan completos y calculados del servidor.
@@ -22,9 +23,10 @@ const Ic = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
 
-export function FichaTienda({ f }: { f: Ficha }) {
+export function FichaTienda({ f, solicitud, resumen }: { f: Ficha; solicitud: DatosSolicitud; resumen: DatosResumen }) {
   const router = useRouter();
-  const toast = useToast();
+  const ns = useNuevaSolicitud();
+  const rr = useResumenRapido(resumen);
   const [tab, setTab] = useState<"todo" | "vis" | "rep">("todo");
   const [eq, setEq] = useState("");
   const [lim, setLim] = useState(25);
@@ -35,7 +37,8 @@ export function FichaTienda({ f }: { f: Ficha }) {
   const nTk = f.historial.filter((h) => h.k === "tk" && pasaEq(h)).length;
   const ev = f.historial.filter((h) => pasaEq(h) && (tab === "todo" || (tab === "vis" ? h.k === "vis" : h.k === "tk")));
   const shown = ev.slice(0, lim);
-  const ver = (id: string) => router.push(`/portal/tickets/${id}`);
+  // Como el prototipo: el ticket abre su resumen; desde ahí se va al detalle.
+  const ver = (id: string) => { if (!rr.ver(id)) router.push(`/portal/tickets/${id}`); };
   const elegirEq = (s: string) => { setEq(eq === s ? "" : s); setLim(25); };
   const fmx = Math.max(1, ...f.fallas.map((x) => x.v));
 
@@ -63,7 +66,7 @@ export function FichaTienda({ f }: { f: Ficha }) {
           </div>
           <div className="td-act">
             <Link className="btn-out" href={`/portal/tickets?tienda=${encodeURIComponent(f.id)}`}>Ver sus tickets</Link>
-            <button type="button" className="btn-pri" onClick={() => toast("El formulario de nueva solicitud llega en el próximo paso")}><Ic d={P.plus} />Nueva solicitud</button>
+            {solicitud.puede && <button type="button" className="btn-pri" onClick={() => ns.abrir({ tienda: f.id })}><Ic d={P.plus} />Nueva solicitud</button>}
           </div>
         </div>
         <div className="tid-stats">
@@ -137,6 +140,8 @@ export function FichaTienda({ f }: { f: Ficha }) {
           </div>
         </aside>
       </div>
+      {rr.hoja}
+      {solicitud.puede && <NuevaSolicitud datos={solicitud} estado={ns.estado} onCerrar={ns.cerrar} />}
     </>
   );
 }

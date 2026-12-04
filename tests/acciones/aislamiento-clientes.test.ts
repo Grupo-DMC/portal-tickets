@@ -17,6 +17,8 @@ vi.mock("@/lib/auth", () => ({
       permisos: [], recordar: false, clienteId: c.cliente_id,
     };
   }),
+  // Sin sesión de admin no hay «Ver como» (lib/dmc/servidor/vista.ts): las exportaciones leen con exigirCliente.
+  getSesion: vi.fn(async () => null),
 }));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }),

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
 import { ESTADOS, PRIOS, SLA_H, iniciales, type TipoFalla } from "@/lib/dmc/catalogos";
 import { H, MES, MES_L, dmy, durFmt, hm, normalizar, pct, plural, stamp } from "@/lib/dmc/formato";
 import {
@@ -10,6 +11,7 @@ import {
 } from "@/lib/dmc/tickets";
 import { Menu, Pestanas } from "../controles";
 import { Icono } from "../iconos";
+import { NuevaSolicitud, useNuevaSolicitud, type DatosSolicitud } from "../solicitud/nueva-solicitud";
 import { useToast } from "../toast";
 import { GraficoMeses, GraficoResolucion, GraficoTipos, RankingTiendas } from "./graficos";
 import { ResumenTicket } from "./resumen";
@@ -40,11 +42,15 @@ export type DatosPanel = {
   tiendas: Tienda[];
   tiendaPrueba: Tienda;
   tickets: Ticket[];
+  solicitud: DatosSolicitud;
 };
 
 export function Panel({ datos }: { datos: DatosPanel }) {
   const { ahora, tiendas, tickets, usuario } = datos;
   const toast = useToast();
+  const router = useRouter();
+  const [actualizando, actualizar] = useTransition();
+  const ns = useNuevaSolicitud();
   const [tienda, setTienda] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [tipo, setTipo] = useState<TipoFalla | null>(null);
@@ -160,7 +166,7 @@ export function Panel({ datos }: { datos: DatosPanel }) {
           <h1>Estado del servicio EAS</h1>
           <p className="ph-meta">
             <span>Actualizado {stamp(ahora)}</span>
-            <button type="button" className="lnk" onClick={() => toast("Panel actualizado")}>
+            <button type="button" className="lnk" disabled={actualizando} onClick={() => actualizar(() => { router.refresh(); toast("Panel actualizado"); })}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M20 11a8 8 0 0 0-14.9-3.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.9 3.9L20 16M20 20v-4h-4" />
               </svg>
@@ -193,10 +199,12 @@ export function Panel({ datos }: { datos: DatosPanel }) {
               </>
             )}
           </Menu>
-          <button type="button" className="btn-pri" onClick={() => toast("El formulario de nueva solicitud llega en el próximo paso")}>
-            <Icono nombre="mas" grosor={2.2} />
-            Nueva solicitud
-          </button>
+          {datos.solicitud.puede && (
+            <button type="button" className="btn-pri" onClick={() => ns.abrir({ tienda: tienda ?? undefined })}>
+              <Icono nombre="mas" grosor={2.2} />
+              Nueva solicitud
+            </button>
+          )}
         </div>
       </div>
 
@@ -333,6 +341,7 @@ export function Panel({ datos }: { datos: DatosPanel }) {
         abierto={!!resumen?.abierto}
         onCerrar={() => setResumen((r) => r && { ...r, abierto: false })}
       />
+      {datos.solicitud.puede && <NuevaSolicitud datos={datos.solicitud} estado={ns.estado} onCerrar={ns.cerrar} />}
     </>
   );
 }

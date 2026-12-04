@@ -4,12 +4,20 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { plural } from "@/lib/dmc/formato";
 import type { FilaTienda, FiltrosTiendas } from "@/lib/dmc/tiendas";
+import { Combo } from "../combo";
 import { Icono } from "../iconos";
 import { useToast } from "../toast";
 
 // Listado de tiendas (#tiendas). Filtra y ordena el servidor a partir de la URL.
 
 type Kpi = { k: FiltrosTiendas["f"]; l: string; v: number; s: string; c: string };
+
+const ORDENES: { valor: FiltrosTiendas["orden"]; texto: string }[] = [
+  { valor: "estado", texto: "Primero las que necesitan atención" },
+  { valor: "tickets", texto: "Más tickets" },
+  { valor: "visita", texto: "Visita más antigua" },
+  { valor: "nombre", texto: "Nombre" },
+];
 
 export function ListaTiendas({ filtros, filas, kpis, zonas, sub }: {
   filtros: FiltrosTiendas; filas: FilaTienda[]; kpis: Kpi[]; zonas: string[]; sub: string;
@@ -73,15 +81,11 @@ export function ListaTiendas({ filtros, filas, kpis, zonas, sub }: {
             <kbd>/</kbd>
           </label>
           <label className="sr" htmlFor="tiZona">Zona</label>
-          <select className="input ti-sel" id="tiZona" value={filtros.zona} onChange={(e) => ir({ zona: e.target.value })}>
-            <option value="">Todas las zonas</option>
-            {zonas.map((z) => <option key={z}>{z}</option>)}
-          </select>
+          <Combo className="input ti-sel" id="tiZona" etiqueta="Zona" valor={filtros.zona} onCambiar={(zona) => ir({ zona })}
+            opciones={[{ valor: "", texto: "Todas las zonas" }, ...zonas.map((z) => ({ valor: z, texto: z }))]} />
           <label className="sr" htmlFor="tiOrden">Ordenar</label>
-          <select className="input ti-sel" id="tiOrden" value={filtros.orden} onChange={(e) => ir({ orden: e.target.value as FiltrosTiendas["orden"] })}>
-            <option value="estado">Primero las que necesitan atención</option><option value="tickets">Más tickets</option>
-            <option value="visita">Visita más antigua</option><option value="nombre">Nombre</option>
-          </select>
+          <Combo className="input ti-sel" id="tiOrden" etiqueta="Ordenar" valor={filtros.orden} onCambiar={(orden) => ir({ orden: orden as FiltrosTiendas["orden"] })}
+            opciones={ORDENES} />
           <span className="ti-n">{filas.length} {plural(filas.length, "tienda", "tiendas")}</span>
         </div>
         {chips.length > 0 && (

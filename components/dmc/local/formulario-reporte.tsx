@@ -1,49 +1,78 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { plural, telFmt } from "@/lib/dmc/formato";
 import { PRIOS, type Prioridad, type TipoFalla } from "@/lib/dmc/catalogos";
 import {
   IC_EQ, LP_DESDE, LP_TIPOS, LP_URG, NOMBRE_SECCION, REGLAS, SECCIONES, type SeccionReporte,
 } from "@/lib/dmc/local";
 import { MENSAJES, MENSAJE_NOMBRE, MENSAJE_TELEFONO } from "@/lib/dmc/reporte";
+import { esVideo, revisarArchivos } from "@/lib/adjuntos/envio-navegador";
+import { ACCEPT_ADJUNTOS, ACCEPT_FOTOS, ACCEPT_VIDEOS } from "@/lib/adjuntos/tipos";
+import { AvanceEnvio } from "../solicitud/avance";
+import { useEnvio } from "../solicitud/use-envio";
 import { useToast } from "../toast";
 import { Ic, P } from "./ic";
 
 // "Reportar una falla" (lpReportar del prototipo): una página con 5 secciones, todas
-// obligatorias. Envía el formulario con sus archivos a /api/local/reportes y muestra
-// "¡Reporte enviado!" con el folio real que devuelve la base.
+// obligatorias. Sube las fotos y videos (directo a R2 con avance, o en el mismo envío),
+// crea el reporte y muestra "¡Reporte enviado!" con el folio real (lpHecho).
+//
+// Como en el prototipo (LP.f), lo escrito se conserva al salir y volver a la página
+// mientras no se recargue: solo se limpia al enviar o con "Reportar otra falla".
 
 export type EquipoForm = { serie: string; tipo: string; ubic: string };
 export type InicialForm = { serie?: string; tipos?: TipoFalla[]; urg?: Prioridad; desc?: string; anterior?: string };
 
-type Archivo = { id: number; name: string; video: boolean; url: string; file: File };
+type Archivo = { id: number; name: string; video: boolean; url: string; file: File; sinVista?: boolean };
 type Hecho = { folio: string; nombre: string; tel: string };
+type Campos = { eq: string | null; tipos: TipoFalla[]; urg: Prioridad | ""; desde: string; desc: string; nombre: string; tel: string };
+type Borrador = { f: Campos; archivos: Archivo[] };
+
+/** Borradores de esta pestaña, por cuenta y tienda. Se pierden al recargar. */
+const borradores = new Map<string, Borrador>();
+let ultimoId = 0;
 
 const GRILLA_OPC = "lr-opt";
 
-export function FormularioReporte({ sucursal, tienda, equipos, usuario, inicial }: {
+export function FormularioReporte({ sucursal, tienda, equipos, usuario, inicial, directa, borrador }: {
   sucursal: number;
   tienda: string;
   equipos: EquipoForm[];
   usuario: { nombre: string; tel: string };
   inicial?: InicialForm;
+  /** El navegador sube los archivos directo al almacenamiento (R2). */
+  directa: boolean;
+  /** Clave del borrador: cuenta y tienda. */
+  borrador: string;
 }) {
   const toast = useToast();
-  const siguienteId = useRef(0);
-  const nueva = () => ({
-    eq: (inicial?.serie ?? null) as string | null, tipos: inicial?.tipos ?? ([] as TipoFalla[]), urg: (inicial?.urg ?? "") as Prioridad | "",
+  const { enviando, avance, enviar: mandar, cancelar } = useEnvio();
+  const nueva = (): Campos => ({
+    eq: inicial?.serie ?? null, tipos: inicial?.tipos ?? [], urg: inicial?.urg ?? "",
     desde: "hoy", desc: inicial?.desc ?? "", nombre: usuario.nombre, tel: usuario.tel.replace(/\D/g, "").slice(-9),
   });
-  const [f, setF] = useState(nueva);
-  const [archivos, setArchivos] = useState<Archivo[]>([]);
+  // "Volver a reportar" siempre parte del reporte anterior; si no, se retoma el borrador.
+  const guardado = inicial ? undefined : borradores.get(borrador);
+  const [f, setF] = useState<Campos>(() => guardado?.f ?? nueva());
+  const [archivos, setArchivos] = useState<Archivo[]>(() => guardado?.archivos ?? []);
   const [intento, setIntento] = useState(false);
-  const [enviando, setEnviando] = useState(false);
   const [hecho, setHecho] = useState<Hecho | null>(null);
   const [deServidor, setDeServidor] = useState<Partial<Record<SeccionReporte, string>>>({});
-  const urls = useRef<string[]>([]);
-  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  const [revisando, setRevisando] = useState(false);
+  const vivos = useRef(archivos);
+  useEffect(() => { vivos.current = archivos; }, [archivos]);
+
+  // Al salir de la página: el borrador queda (con sus vistas previas); si se envió, se libera.
+  const enviado = useRef(false);
+  useEffect(() => {
+    if (inicial) return;
+    if (!enviado.current) borradores.set(borrador, { f, archivos });
+  }, [f, archivos, borrador, inicial]);
+  useEffect(() => () => {
+    if (inicial || enviado.current) vivos.current.forEach((a) => URL.revokeObjectURL(a.url));
+  }, [inicial]);
 
   const ok: Record<SeccionReporte, boolean> = {
     eq: f.eq !== null,
@@ -57,68 +86,60 @@ export function FormularioReporte({ sucursal, tienda, equipos, usuario, inicial 
   const err = (k: SeccionReporte) => ((intento && !ok[k]) || deServidor[k] ? mensaje(k) : "");
   const faltan = SECCIONES.filter((k) => !ok[k]);
 
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => { setF((x) => ({ ...x, [k]: v })); setDeServidor({}); };
+  const set = <K extends keyof Campos>(k: K, v: Campos[K]) => { setF((x) => ({ ...x, [k]: v })); setDeServidor({}); };
 
-  const agregar = (lista: FileList | null) => {
-    if (!lista) return;
-    let fuera = 0, grandes = 0;
-    const nuevos: Archivo[] = [];
-    for (const x of [...lista]) {
-      if (!/^(image|video)\//.test(x.type)) { fuera++; continue; }
-      if (x.size > REGLAS.maxBytes) { grandes++; continue; }
-      if (archivos.length + nuevos.length >= REGLAS.maxArchivos) { fuera++; continue; }
-      const url = URL.createObjectURL(x);
-      urls.current.push(url);
-      nuevos.push({ id: ++siguienteId.current, name: x.name, video: x.type.startsWith("video/"), url, file: x });
-    }
-    if (grandes) toast(`${grandes} ${plural(grandes, "archivo pesa", "archivos pesan")} más de 50 MB y no se agregó`);
-    else if (fuera) toast(`Solo fotos o videos, hasta ${REGLAS.maxArchivos} archivos`);
+  const agregar = async (entrada: HTMLInputElement) => {
+    const lista = [...(entrada.files ?? [])];
+    entrada.value = "";
+    if (!lista.length) return;
+    setRevisando(true);
+    const r = await revisarArchivos(lista, archivos.length).finally(() => setRevisando(false));
+    const nuevos = r.aceptados.map((x) => ({ id: ++ultimoId, name: x.name, video: esVideo(x), url: URL.createObjectURL(x), file: x }));
+    if (r.grandes) toast(`${r.grandes} ${plural(r.grandes, "archivo pesa", "archivos pesan")} más de 50 MB y no se agregó`);
+    else if (r.noValidos) toast(`${r.noValidos} ${plural(r.noValidos, "archivo no es", "archivos no son")} una foto o video válido. Solo JPG, PNG, WebP, HEIC, MP4 o MOV`);
+    else if (r.sobran) toast(`Solo fotos o videos, hasta ${REGLAS.maxArchivos} archivos`);
     if (nuevos.length) { setArchivos((a) => [...a, ...nuevos]); setDeServidor({}); }
   };
   const quitar = (id: number) => setArchivos((a) => { const x = a.find((y) => y.id === id); if (x) URL.revokeObjectURL(x.url); return a.filter((y) => y.id !== id); });
+  const sinVista = (id: number) => setArchivos((a) => a.map((y) => (y.id === id ? { ...y, sinVista: true } : y)));
   const ir = (k: SeccionReporte) => document.querySelector(`[data-sec="${k}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
-    if (enviando) return;
+    if (enviando || revisando) return;
     setIntento(true);
     if (faltan.length) {
       ir(faltan[0]);
       toast(`Falta completar: ${faltan.map((k) => NOMBRE_SECCION[k]).join(", ")}`);
       return;
     }
-    const fd = new FormData();
-    fd.set("sucursal", String(sucursal));
-    fd.set("equipo", f.eq ?? "");
-    for (const t of f.tipos) fd.append("tipos", t);
-    fd.set("urgencia", f.urg);
-    fd.set("desde", f.desde);
-    fd.set("descripcion", f.desc.trim());
-    fd.set("nombre", f.nombre.trim());
-    fd.set("telefono", f.tel);
-    if (inicial?.anterior) fd.set("anterior", inicial.anterior);
-    for (const a of archivos) fd.append("archivos", a.file, a.name);
-    setEnviando(true);
-    try {
-      const r = await fetch("/api/local/reportes", { method: "POST", body: fd });
-      const j = (await r.json().catch(() => ({}))) as { ok?: boolean; folio?: string; aviso?: string; errores?: Partial<Record<SeccionReporte, string>> };
-      if (r.ok && j.ok && j.folio) {
-        setHecho({ folio: j.folio, nombre: f.nombre.trim(), tel: f.tel });
-        window.scrollTo(0, 0);
-        return;
-      }
-      if (j.errores) { setDeServidor(j.errores); const k = SECCIONES.find((s) => j.errores?.[s]); if (k) ir(k); }
-      toast(j.aviso ?? "No se pudo enviar el reporte. Intenta de nuevo.");
-    } catch {
-      toast("No pudimos conectar con el sistema. Revisa tu conexión e intenta de nuevo.");
-    } finally {
-      setEnviando(false);
+    const r = await mandar({
+      directa, ruta: "/api/local/reportes", sucursal, archivos: archivos.map((a) => a.file),
+      campos: {
+        equipo: f.eq ?? "", tipos: f.tipos, urgencia: f.urg, desde: f.desde, descripcion: f.desc.trim(),
+        nombre: f.nombre.trim(), telefono: f.tel, ...(inicial?.anterior ? { anterior: inicial.anterior } : {}),
+      },
+    });
+    if (!r) return;
+    if (r.ok) {
+      enviado.current = true;
+      borradores.delete(borrador);
+      setHecho({ folio: r.folio, nombre: f.nombre.trim(), tel: f.tel });
+      window.scrollTo(0, 0);
+      return;
     }
+    if (r.errores) {
+      setDeServidor(r.errores as Partial<Record<SeccionReporte, string>>);
+      const k = SECCIONES.find((s) => r.errores?.[s]);
+      if (k) ir(k);
+    }
+    toast(r.aviso);
   };
 
   const reiniciar = () => {
-    urls.current.forEach((u) => URL.revokeObjectURL(u));
-    urls.current = [];
+    archivos.forEach((a) => URL.revokeObjectURL(a.url));
+    enviado.current = false;
+    borradores.delete(borrador);
     setArchivos([]); setF({ ...nueva(), eq: null, tipos: [], urg: "", desc: "" }); setIntento(false); setDeServidor({}); setHecho(null);
     window.scrollTo(0, 0);
   };
@@ -153,7 +174,9 @@ export function FormularioReporte({ sucursal, tienda, equipos, usuario, inicial 
   ];
   const listos = filas.filter(([k]) => ok[k]).length;
 
-  const Sec = ({ k, n, t, sub, children }: { k: SeccionReporte; n: number; t: string; sub: string; children: React.ReactNode }) => (
+  // Una función (no un componente): así React no vuelve a montar la sección en cada
+  // tecla y el foco del campo que se está escribiendo no se pierde.
+  const seccion = (k: SeccionReporte, n: number, t: string, sub: string, children: ReactNode) => (
     <section className={`lr-sec${ok[k] ? " done" : ""}${err(k) ? " err" : ""}`} data-sec={k} aria-labelledby={`lrT-${k}`}>
       <header>
         <span className="lr-n">{n}</span>
@@ -163,8 +186,11 @@ export function FormularioReporte({ sucursal, tienda, equipos, usuario, inicial 
         </div>
       </header>
       {children}
-      <div className="msg" id={`e-lr-${k}`}>{err(k)}</div>
+      <div className="msg" id={`e-lr-${k}`} role={err(k) ? "alert" : undefined}>{err(k)}</div>
     </section>
+  );
+  const selector = (accept: string, extra: { capture?: "environment"; multiple?: boolean }) => (
+    <input type="file" className="sr" accept={accept} disabled={enviando} {...extra} onChange={(e) => void agregar(e.currentTarget)} />
   );
 
   return (
@@ -172,116 +198,103 @@ export function FormularioReporte({ sucursal, tienda, equipos, usuario, inicial 
       <Link href="/local" className="td-back"><Ic d={P.izq} />Inicio</Link>
       <h1 className="lp-h1" style={{ marginTop: 10 }}>Reportar una falla</h1>
       <p className="lp-sub">{tienda} · completa las 5 secciones. Todas son obligatorias.</p>
-      <form className="lr" noValidate onSubmit={enviar}>
-        <div className="lr-main">
-          {Sec({
-            k: "eq", n: 1, t: "¿Qué equipo falla?", sub: 'Si no sabes cuál es, marca "No estoy seguro" y el técnico lo revisa.',
-            children: (
-              <div className="lr-grid">
-                {equipos.map((e) => (
-                  <button key={e.serie} type="button" className={GRILLA_OPC} role="radio" aria-checked={f.eq === e.serie} onClick={() => set("eq", e.serie)}>
-                    <span className="ic"><Ic d={IC_EQ} /></span><b>{e.tipo}</b><span>{e.ubic}</span>
-                  </button>
-                ))}
-                <button type="button" className={GRILLA_OPC} role="radio" aria-checked={f.eq === ""} onClick={() => set("eq", "")}>
-                  <span className="ic"><Ic d={P.duda} /></span><b>No estoy seguro</b><span>Lo revisa el técnico</span>
+      <form className="lr" noValidate onSubmit={enviar} aria-busy={enviando}>
+        <fieldset className="lr-main ad-fs" disabled={enviando}>
+          {seccion("eq", 1, "¿Qué equipo falla?", 'Si no sabes cuál es, marca "No estoy seguro" y el técnico lo revisa.', (
+            <div className="lr-grid">
+              {equipos.map((e) => (
+                <button key={e.serie} type="button" className={GRILLA_OPC} role="radio" aria-checked={f.eq === e.serie} onClick={() => set("eq", e.serie)}>
+                  <span className="ic"><Ic d={IC_EQ} /></span><b>{e.tipo}</b><span>{e.ubic}</span>
                 </button>
+              ))}
+              <button type="button" className={GRILLA_OPC} role="radio" aria-checked={f.eq === ""} onClick={() => set("eq", "")}>
+                <span className="ic"><Ic d={P.duda} /></span><b>No estoy seguro</b><span>Lo revisa el técnico</span>
+              </button>
+            </div>
+          ))}
+          {seccion("tipo", 2, "¿Qué está pasando?", "Puedes marcar más de una opción.", (
+            <div className="lr-grid three">
+              {LP_TIPOS.map(([k, n, d, ic]) => (
+                <button key={k} type="button" className={GRILLA_OPC} aria-pressed={f.tipos.includes(k)} title={d}
+                  onClick={() => set("tipos", f.tipos.includes(k) ? f.tipos.filter((x) => x !== k) : [...f.tipos, k])}>
+                  <span className="ic"><Ic d={ic} /></span><b>{n}</b><span>{d}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+          {seccion("urg", 3, "¿Qué tan urgente es?", "Así DMC sabe qué atender primero.", (
+            <div className="lr-urg">
+              {LP_URG.map(([k, n, d]) => (
+                <button key={k} type="button" className="lr-u" role="radio" aria-checked={f.urg === k} style={{ "--c": PRIOS[k].c } as React.CSSProperties} onClick={() => set("urg", k)}>
+                  <i /><b>{n}</b><span>{d}</span><small>Prioridad {PRIOS[k].n.toLowerCase()}</small>
+                </button>
+              ))}
+            </div>
+          ))}
+          {seccion("ev", 4, "Evidencia", `Sube al menos 1 foto o video (hasta ${REGLAS.maxArchivos}, máx. 50 MB cada uno).`, (
+            <>
+              <ul className="lr-tips">
+                <li><Ic d={P.check} />Foto del equipo completo</li>
+                <li><Ic d={P.check} />Foto de cerca de la falla o el daño</li>
+                <li><Ic d={P.check} />Video de la alarma sonando, si aplica</li>
+              </ul>
+              <div className="lr-up">
+                <label className="lr-btn"><Ic d={P.camara} />Tomar foto{selector(ACCEPT_FOTOS, { capture: "environment" })}</label>
+                <label className="lr-btn"><Ic d={P.video} />Grabar video{selector(ACCEPT_VIDEOS, { capture: "environment" })}</label>
+                <label className="lr-btn"><Ic d={P.subir} />Subir desde la galería{selector(ACCEPT_ADJUNTOS, { multiple: true })}</label>
               </div>
-            ),
-          })}
-          {Sec({
-            k: "tipo", n: 2, t: "¿Qué está pasando?", sub: "Puedes marcar más de una opción.",
-            children: (
-              <div className="lr-grid three">
-                {LP_TIPOS.map(([k, n, d, ic]) => (
-                  <button key={k} type="button" className={GRILLA_OPC} aria-pressed={f.tipos.includes(k)} title={d}
-                    onClick={() => set("tipos", f.tipos.includes(k) ? f.tipos.filter((x) => x !== k) : [...f.tipos, k])}>
-                    <span className="ic"><Ic d={ic} /></span><b>{n}</b><span>{d}</span>
-                  </button>
+              <div className="lr-thumbs" id="lrThumbs">
+                {archivos.map((x) => (
+                  <figure className={x.sinVista ? "lr-th ad-sv" : "lr-th"} key={x.id}>
+                    {x.sinVista ? <span className="pl"><Ic d={x.video ? P.video : P.file} /></span> : x.video ? (
+                      <><video src={x.url} muted playsInline preload="metadata" onError={() => sinVista(x.id)} /><span className="pl"><Ic d={P.play} /></span></>
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={x.url} alt="" onError={() => sinVista(x.id)} />
+                    )}
+                    <figcaption>{x.name}</figcaption>
+                    <button type="button" aria-label={`Quitar ${x.name}`} onClick={() => quitar(x.id)}><Ic d={P.x} /></button>
+                  </figure>
                 ))}
+                {archivos.length < REGLAS.maxArchivos && (
+                  <label className="lr-th add"><Ic d={P.mas} /><span>{revisando ? "Revisando…" : archivos.length ? "Agregar" : "Agregar evidencia"}</span>
+                    {selector(ACCEPT_ADJUNTOS, { multiple: true })}
+                  </label>
+                )}
               </div>
-            ),
-          })}
-          {Sec({
-            k: "urg", n: 3, t: "¿Qué tan urgente es?", sub: "Así DMC sabe qué atender primero.",
-            children: (
-              <div className="lr-urg">
-                {LP_URG.map(([k, n, d]) => (
-                  <button key={k} type="button" className="lr-u" role="radio" aria-checked={f.urg === k} style={{ "--c": PRIOS[k].c } as React.CSSProperties} onClick={() => set("urg", k)}>
-                    <i /><b>{n}</b><span>{d}</span><small>Prioridad {PRIOS[k].n.toLowerCase()}</small>
-                  </button>
-                ))}
+            </>
+          ))}
+          {seccion("det", 5, "Detalle y contacto", "Lo que viste y quién recibe al técnico.", (
+            <>
+              <div className="fr">
+                <span className="lbl" id="lrDesdeL">¿Desde cuándo pasa?</span>
+                <div className="seg" role="radiogroup" aria-labelledby="lrDesdeL">
+                  {LP_DESDE.map(([k, n]) => <button key={k} type="button" role="radio" aria-checked={f.desde === k} onClick={() => set("desde", k)}>{n}</button>)}
+                </div>
               </div>
-            ),
-          })}
-          {Sec({
-            k: "ev", n: 4, t: "Evidencia", sub: `Sube al menos 1 foto o video (hasta ${REGLAS.maxArchivos}, máx. 50 MB cada uno).`,
-            children: (
-              <>
-                <ul className="lr-tips">
-                  <li><Ic d={P.check} />Foto del equipo completo</li>
-                  <li><Ic d={P.check} />Foto de cerca de la falla o el daño</li>
-                  <li><Ic d={P.check} />Video de la alarma sonando, si aplica</li>
-                </ul>
-                <div className="lr-up">
-                  <label className="lr-btn"><Ic d={P.camara} />Tomar foto<input type="file" className="sr" accept="image/*" capture="environment" onChange={(e) => { agregar(e.target.files); e.target.value = ""; }} /></label>
-                  <label className="lr-btn"><Ic d={P.video} />Grabar video<input type="file" className="sr" accept="video/*" capture="environment" onChange={(e) => { agregar(e.target.files); e.target.value = ""; }} /></label>
-                  <label className="lr-btn"><Ic d={P.subir} />Subir desde la galería<input type="file" className="sr" accept="image/*,video/*" multiple onChange={(e) => { agregar(e.target.files); e.target.value = ""; }} /></label>
-                </div>
-                <div className="lr-thumbs" id="lrThumbs">
-                  {archivos.map((x) => (
-                    <figure className="lr-th" key={x.id}>
-                      {x.video ? (<><video src={x.url} muted preload="metadata" /><span className="pl"><Ic d={P.play} /></span></>) : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={x.url} alt="" />
-                      )}
-                      <figcaption>{x.name}</figcaption>
-                      <button type="button" aria-label={`Quitar ${x.name}`} onClick={() => quitar(x.id)}><Ic d={P.x} /></button>
-                    </figure>
-                  ))}
-                  {archivos.length < REGLAS.maxArchivos && (
-                    <label className="lr-th add"><Ic d={P.mas} /><span>{archivos.length ? "Agregar" : "Agregar evidencia"}</span>
-                      <input type="file" className="sr" accept="image/*,video/*" multiple onChange={(e) => { agregar(e.target.files); e.target.value = ""; }} />
-                    </label>
-                  )}
-                </div>
-              </>
-            ),
-          })}
-          {Sec({
-            k: "det", n: 5, t: "Detalle y contacto", sub: "Lo que viste y quién recibe al técnico.",
-            children: (
-              <>
+              <div className="fr">
+                <label htmlFor="lpDesc">¿Qué viste?</label>
+                <textarea className="input" id="lpDesc" maxLength={REGLAS.descMax} value={f.desc} onChange={(e) => set("desc", e.target.value)}
+                  placeholder="Ej: desde las 11 la antena de la entrada suena cada vez que pasa alguien, aunque no lleve productos." />
+                <span className="cnt" id="lpDescC">{f.desc.length}/{REGLAS.descMax}</span>
+              </div>
+              <div className="g2">
                 <div className="fr">
-                  <span className="lbl" id="lrDesdeL">¿Desde cuándo pasa?</span>
-                  <div className="seg" role="radiogroup" aria-labelledby="lrDesdeL">
-                    {LP_DESDE.map(([k, n]) => <button key={k} type="button" role="radio" aria-checked={f.desde === k} onClick={() => set("desde", k)}>{n}</button>)}
-                  </div>
+                  <label htmlFor="lpNom">¿Quién recibe al técnico?</label>
+                  <input className="input" id="lpNom" value={f.nombre} maxLength={REGLAS.nombreMax} autoComplete="name" onChange={(e) => set("nombre", e.target.value)} />
                 </div>
                 <div className="fr">
-                  <label htmlFor="lpDesc">¿Qué viste?</label>
-                  <textarea className="input" id="lpDesc" maxLength={REGLAS.descMax} value={f.desc} onChange={(e) => set("desc", e.target.value)}
-                    placeholder="Ej: desde las 11 la antena de la entrada suena cada vez que pasa alguien, aunque no lleve productos." />
-                  <span className="cnt" id="lpDescC">{f.desc.length}/{REGLAS.descMax}</span>
-                </div>
-                <div className="g2">
-                  <div className="fr">
-                    <label htmlFor="lpNom">¿Quién recibe al técnico?</label>
-                    <input className="input" id="lpNom" value={f.nombre} maxLength={REGLAS.nombreMax} autoComplete="name" onChange={(e) => set("nombre", e.target.value)} />
-                  </div>
-                  <div className="fr">
-                    <label htmlFor="lpTel">Teléfono de contacto</label>
-                    <div className={intento && !/^\d{9}$/.test(f.tel) ? "tel bad" : "tel"} id="lpTelW">
-                      <span>+56</span>
-                      <input id="lpTel" inputMode="numeric" maxLength={11} autoComplete="tel-national" value={f.tel.length === 9 ? telFmt(f.tel) : f.tel}
-                        onChange={(e) => set("tel", e.target.value.replace(/\D/g, "").slice(0, 9))} />
-                    </div>
+                  <label htmlFor="lpTel">Teléfono de contacto</label>
+                  <div className={intento && !/^\d{9}$/.test(f.tel) ? "tel bad" : "tel"} id="lpTelW">
+                    <span>+56</span>
+                    <input id="lpTel" inputMode="numeric" maxLength={11} autoComplete="tel-national" placeholder="9 1234 5678" value={f.tel.length === 9 ? telFmt(f.tel) : f.tel}
+                      onChange={(e) => set("tel", e.target.value.replace(/\D/g, "").slice(0, 9))} />
                   </div>
                 </div>
-              </>
-            ),
-          })}
-        </div>
+              </div>
+            </>
+          ))}
+        </fieldset>
         <aside className="lr-side">
           <div className="lr-sum" id="lrSum">
             <h3>Tu reporte</h3>
@@ -297,8 +310,9 @@ export function FormularioReporte({ sucursal, tienda, equipos, usuario, inicial 
                 </li>
               ))}
             </ol>
-            <button className="btn-pri lr-send" type="submit" disabled={enviando}><Ic d={P.enviar} />{enviando ? "Enviando…" : "Enviar reporte"}</button>
-            <Link className="btn-out lr-cancel" href="/local">Cancelar</Link>
+            {enviando && <AvanceEnvio avance={avance} onCancelar={cancelar} />}
+            <button className="btn-pri lr-send" type="submit" disabled={enviando || revisando}><Ic d={P.enviar} />{enviando ? "Enviando…" : "Enviar reporte"}</button>
+            <Link className="btn-out lr-cancel" href="/local" aria-disabled={enviando} onClick={(e) => { if (enviando) e.preventDefault(); }}>Cancelar</Link>
           </div>
         </aside>
       </form>

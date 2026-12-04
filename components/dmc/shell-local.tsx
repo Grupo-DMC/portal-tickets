@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { elegirSucursalAction } from "@/app/actions/local";
 import { iniciales } from "@/lib/dmc/catalogos";
+import { Combo } from "./combo";
 import { Icono, type NombreIcono } from "./iconos";
 import { LogoDmc } from "./logo";
 import { useToast } from "./toast";
@@ -56,9 +57,8 @@ export function ShellLocal({ usuario, tienda, sinLeer, tiendas, elegida, sinTien
         <div className="lp-tiendas">
           <span><b>Tus tiendas</b> · elige cuál ver</span>
           <label className="sr" htmlFor="lpTiendaSel">Tienda</label>
-          <select id="lpTiendaSel" value={valor} onChange={(e) => cambiar(Number(e.target.value))}>
-            {tiendas.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
-          </select>
+          <Combo id="lpTiendaSel" etiqueta="Tienda" valor={valor === undefined ? "" : String(valor)} onCambiar={(v) => cambiar(Number(v))}
+            opciones={tiendas.map((t) => ({ valor: String(t.id), texto: t.nombre }))} />
         </div>
       )}
       <header className="lp-top">

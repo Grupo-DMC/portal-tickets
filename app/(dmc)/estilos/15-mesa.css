@@ -1,0 +1,58 @@
+/* Ajustes propios sobre los estilos del prototipo. */
+
+/* ---------- Menú: sesión y cuatro secciones ---------- */
+.ad-me-t{flex:1;min-width:0}
+.ad-me-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ad-me form{display:flex;margin:0;flex:none}
+@media (max-width:900px){
+  /* El prototipo oculta .ad-me; aquí se conserva solo el botón de cerrar sesión. */
+  .ad-me{display:flex;margin:0;padding:0;border:0}
+  .ad-me>.av,.ad-me-t{display:none}
+  .ad-nav{min-width:0;overflow-x:auto;scrollbar-width:none}
+}
+@media (max-width:700px){
+  .ad-nav a svg{display:none}
+}
+@media (max-width:520px){
+  .ad-nav a{flex:1 0 auto;padding:0 4px;gap:4px;font-size:12px}
+  .ad-nav a b.red{min-width:18px;height:18px;padding:0 4px;font-size:11px}
+}
+
+/* ---------- Bandeja ---------- */
+.ad-card[aria-busy="true"] .ad-tbl{opacity:.6;transition:opacity .15s .1s}
+/* Marca de dato de prueba junto al folio. */
+.ad-tbl td em.ad-prueba{margin-left:8px;height:18px;font-style:normal;font-size:10px;vertical-align:middle}
+/* El menú de asignación crece con la cantidad de técnicos. */
+.ad-pop-l{max-height:min(360px,55vh);overflow-y:auto}
+.ad-pop button:disabled{opacity:.55}
+
+/* ---------- Ficha ---------- */
+.ad-sh-tags .flag{height:24px}
+.ad-desc .td-files{margin-top:10px}
+.ad-chat .td-files{margin-top:6px}
+.ad-chat .td-msg.me .td-files{justify-content:flex-end}
+
+/* ---------- Soporte (sin pantalla en el prototipo) ---------- */
+.ad-sop{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:14px;align-items:start}
+.ad-sop-l{display:grid;align-content:start;gap:2px;padding:8px;max-height:calc(100vh - 150px);min-height:460px;overflow-y:auto}
+.ad-sop .ad-mini{align-items:flex-start;color:inherit;text-decoration:none}
+.ad-sop .ad-mini.on{background:var(--lilac-soft)}
+.ad-sop-t{display:grid;min-width:0}
+.ad-sop-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ad-sop .ad-sop-t .ad-sop-r{color:#5F5766}
+.ad-sop-m{display:grid;justify-items:end;gap:4px;flex:none}
+.ad-sop .ad-sop-m .ad-sop-n{display:grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--red-soft);color:var(--red);font-size:12px}
+.ad-sop .lp-chat{height:calc(100vh - 150px)}
+/* En el chat del local el subtítulo es "en línea"; aquí es el nombre del cliente. */
+.ad-sop .lp-chat-h small{color:var(--muted)}
+.ad-sop .lp-chat-h small::before{display:none}
+.ad-sop .ad-sop-volver{display:none}
+.ad-sop-o{display:block;margin-top:4px;font-size:12px;color:var(--amber)}
+@media (max-width:900px){
+  .ad-sop{grid-template-columns:minmax(0,1fr)}
+  .ad-sop-l{max-height:none;min-height:0}
+  .ad-sop.con .ad-sop-l{display:none}
+  .ad-sop:not(.con) .ad-sop-v{display:none}
+  .ad-sop .lp-chat{height:calc(100vh - 170px)}
+  .ad-sop .ad-sop-volver{display:inline}
+}

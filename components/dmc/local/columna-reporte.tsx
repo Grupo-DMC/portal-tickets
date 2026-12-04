@@ -13,7 +13,7 @@ import { Avance } from "./piezas";
 // conversación con DMC (sin notas internas: el servidor no las trae). Aquí viven las
 // tres acciones: escribir, confirmar ("Sí, funciona") y reabrir ("No, sigue fallando").
 
-export function ColumnaReporte({ d }: { d: DetalleReporte }) {
+export function ColumnaReporte({ d, soloLectura = false }: { d: DetalleReporte; soloLectura?: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [pendiente, transicion] = useTransition();
@@ -56,10 +56,12 @@ export function ColumnaReporte({ d }: { d: DetalleReporte }) {
         {d.porConfirmar && (
           <div className="lp-side-tip" style={{ marginTop: 14, background: "var(--green-soft)", color: "#0F5135" }}>
             <b>¿Quedó funcionando?</b><br />{d.porConfirmar.solucion}
-            <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-              <button type="button" className="btn-pri sm" disabled={pendiente} onClick={confirmar}>Sí, funciona</button>
-              <button type="button" className="btn-out sm" disabled={pendiente} onClick={sigueFallando}>No, sigue fallando</button>
-            </div>
+            {!soloLectura && (
+              <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+                <button type="button" className="btn-pri sm" disabled={pendiente} onClick={confirmar}>Sí, funciona</button>
+                <button type="button" className="btn-out sm" disabled={pendiente} onClick={sigueFallando}>No, sigue fallando</button>
+              </div>
+            )}
           </div>
         )}
       </section>
@@ -82,7 +84,9 @@ export function ColumnaReporte({ d }: { d: DetalleReporte }) {
             );
           })}
         </ol>
-        {d.cerrado ? (
+        {soloLectura ? (
+          <p className="vb-aviso"><b>Solo lectura</b>Estás viendo el portal como la tienda: no puedes escribir, confirmar ni reabrir.</p>
+        ) : d.cerrado ? (
           <div className="lp-again">
             <p>Este reporte está cerrado. ¿La falla volvió? Repórtala de nuevo con los mismos datos y DMC verá que es una repetición de {d.id}.</p>
             <Link className="btn-pri sm" href={`/local/reportar?anterior=${encodeURIComponent(d.id)}`}><Ic d={P.repetir} />Volver a reportar esta falla</Link>

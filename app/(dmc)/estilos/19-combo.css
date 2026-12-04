@@ -1,0 +1,43 @@
+/* Combo: desplegable que filtra mientras se escribe (components/dmc/combo.tsx).
+   Reemplaza a los <select>: el contenedor lleva las mismas clases que tenía el select
+   ("input", "input ad-sel", "rp-sel", "ti-sel"...) y se ve igual que .input. */
+.cb{position:relative;display:inline-flex;align-items:center;height:42px;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--paper);transition:border-color .15s;vertical-align:middle}
+.cb.input{padding:0}
+.cb:focus-within{border-color:var(--purple);box-shadow:var(--ring)}
+.cb.bad{border-color:var(--red)}
+.cb:has(.cb-in:disabled){background:var(--canvas);opacity:.7}
+.cb-in{flex:1 1 auto;width:100%;min-width:0;height:100%;padding:0 32px 0 12px;border:0;border-radius:inherit;background:transparent;text-overflow:ellipsis;cursor:pointer}
+.cb-in:focus,.cb-in:focus-visible{outline:none;box-shadow:none}
+.cb-in::placeholder{color:var(--muted);opacity:1}
+.cb-in:disabled{cursor:not-allowed}
+.cb.abierto .cb-in{cursor:text}
+.cb-chev{position:absolute;right:10px;top:50%;width:16px;height:16px;margin-top:-8px;color:var(--muted);pointer-events:none;transition:transform .15s}
+.cb.abierto .cb-chev{transform:rotate(180deg)}
+.cb-dot{position:absolute;left:12px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;pointer-events:none}
+.cb.con-color .cb-in{padding-left:28px}
+
+/* Variante pequeña (selector "Filas") */
+.cb.compacto{width:84px;height:34px;border-radius:8px;font-size:13px}
+.cb.compacto .cb-in{padding:0 24px 0 8px}
+.cb.compacto .cb-chev{right:6px;width:14px;height:14px;margin-top:-7px}
+
+/* Lista: fija bajo el campo (la ubica el componente). Sobre .top (30), .side (40) y .menu (50);
+   dentro de un Sheet (80) vive en su contexto de apilamiento. */
+.cb-list{position:fixed;z-index:85;margin:0;padding:6px;list-style:none;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(35,26,41,.14);overflow-y:auto;overscroll-behavior:contain;font-size:14px;font-weight:400;color:var(--ink);text-align:left}
+.cb-list:focus{outline:none}
+.cb-op{display:flex;align-items:center;gap:8px;min-height:36px;padding:7px 10px;border-radius:8px;cursor:pointer;line-height:1.3}
+.cb-op span{flex:1;min-width:0;overflow-wrap:anywhere}
+.cb-op small{flex:none;font-size:12px;font-weight:400;color:var(--muted)}
+.cb-op i{width:8px;height:8px;border-radius:50%;flex:none}
+.cb-op.on{background:var(--lilac-soft)}
+.cb-op[aria-selected="true"]{color:var(--purple);font-weight:600}
+.cb-op[aria-selected="true"]::after{content:"";flex:none;width:5px;height:9px;margin:-3px 3px 0 2px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.cb-vacio{padding:10px;color:var(--muted);font-size:13px;cursor:default}
+@media (max-width:900px){.cb-op{min-height:44px}}
+
+/* Donde antes había un <select> con estilo propio */
+.ad-act-row .cb{flex:1;min-width:200px}
+.lp-tiendas .cb{height:32px;min-width:200px;max-width:100%;border-radius:8px;border-color:var(--lilac-line)}
+.lp-tiendas .cb:focus-within{border-color:var(--purple)}
+.lp-tiendas .cb-in{padding-left:10px;font-weight:600;color:var(--ink)}
+@media (max-width:900px){.lp-tiendas .cb{flex:1}}

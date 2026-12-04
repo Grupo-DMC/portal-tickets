@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ListaTiendas } from "@/components/dmc/tiendas/lista-tiendas";
 import { plural } from "@/lib/dmc/formato";
-import { datosPortal } from "@/lib/dmc/servidor/datos";
+import { datosPortalVista } from "@/lib/dmc/servidor/datos";
 import { FILTROS_RAPIDOS, filaTienda, filtrarTiendas, infoTiendas, leerFiltrosTiendas } from "@/lib/dmc/tiendas";
 
 export const metadata: Metadata = { title: "Tiendas" };
@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Tiendas" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function Pagina({ searchParams }: Props) {
-  const { datos } = await datosPortal();
+  const { datos } = await datosPortalVista();
   const f = leerFiltrosTiendas(await searchParams);
   const { lista } = infoTiendas(datos);
   const zonas = [...new Set(lista.map((i) => i.tn.zona).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));

@@ -4,6 +4,7 @@
 // textos y números; la pantalla no calcula nada.
 
 import { MAX_ADJUNTOS, MAX_BYTES_ADJUNTO } from "@/lib/adjuntos/tipos";
+import type { AdjuntoVista } from "./adjunto-vista";
 import { ESTADOS, PRIOS, iniciales, type Estado, type Prioridad, type TipoFalla } from "./catalogos";
 import { DIA, DIAS_L, H, MES, MES_L, dmy, durFmt, hm, mayus, normalizar, stamp, telFmt } from "./formato";
 import { pctCls, pctTxt, sinPrueba } from "./metricas";
@@ -260,7 +261,7 @@ export type DetalleReporte = {
   porConfirmar: null | { solucion: string };
   cerrado: boolean; conversacion: LineaConversacion[];
   datos: { reportado: string; reportadoPor: string; desde: string; urgencia: { n: string; c: string }; tecnico: string | null; recibe: { nombre: string; tel: string } };
-  desc: string; adjuntos: string[];
+  desc: string; adjuntos: AdjuntoVista[];
 };
 
 export function armarDetalleReporte(t: Ticket, d: DatosCliente): DetalleReporte {

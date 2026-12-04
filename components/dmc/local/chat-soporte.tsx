@@ -12,7 +12,11 @@ import { Ic, P } from "./ic";
 
 const ATAJOS = ["¿Cuándo viene el técnico?", "La antena sigue sonando", "Necesito una visita", "Gracias, quedó funcionando"];
 
-export function ChatSoporte({ lineas, hayNuevos, nombre, llamar }: { lineas: LineaSoporte[]; hayNuevos: boolean; nombre: string; llamar: ReactNode }) {
+export function ChatSoporte({ lineas, hayNuevos, nombre, llamar, soloLectura = false }: {
+  lineas: LineaSoporte[]; hayNuevos: boolean; nombre: string; llamar: ReactNode;
+  /** Un admin mirando con «Ver como tienda»: sin escribir y sin marcar como leído lo que la tienda no ha visto. */
+  soloLectura?: boolean;
+}) {
   const router = useRouter();
   const toast = useToast();
   const [pendiente, transicion] = useTransition();
@@ -22,9 +26,9 @@ export function ChatSoporte({ lineas, hayNuevos, nombre, llamar }: { lineas: Lin
 
   // Abrir la pantalla = leer: se apaga el aviso del menú.
   useEffect(() => {
-    if (!hayNuevos) return;
+    if (!hayNuevos || soloLectura) return;
     void marcarSoporteLeidoAction().then(() => router.refresh());
-  }, [hayNuevos, router]);
+  }, [hayNuevos, soloLectura, router]);
   // Siempre al último mensaje.
   useEffect(() => { const b = cuerpo.current; if (b) b.scrollTop = b.scrollHeight; }, [lineas.length]);
 
@@ -65,18 +69,24 @@ export function ChatSoporte({ lineas, hayNuevos, nombre, llamar }: { lineas: Lin
           {!lineas.length && <li className="td-day">Aún no hay mensajes, {nombre.split(" ")[0]}. Escríbenos y te respondemos por aquí.</li>}
         </ol>
       </div>
-      <form className="lp-chat-f" id="lpSop" onSubmit={alEnviar}>
-        <div className="lp-chips">
-          {ATAJOS.map((c) => <button key={c} type="button" disabled={pendiente} onClick={() => enviar(c)}>{c}</button>)}
+      {soloLectura ? (
+        <div className="lp-chat-f">
+          <p className="vb-aviso"><b>Solo lectura</b>Estás viendo el chat de la tienda: no puedes escribir.</p>
         </div>
-        <div className="td-cm" style={{ margin: 0 }}>
-          <label className="sr" htmlFor="lpSopTxt">Mensaje</label>
-          <textarea id="lpSopTxt" ref={ta} rows={1} maxLength={1000} placeholder="Escribe tu mensaje" onChange={() => setError("")}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(e.currentTarget.value); } }} />
-          <button className="td-send" aria-label="Enviar" disabled={pendiente}><Ic d={P.enviar} /></button>
-        </div>
-        {error && <div className="msg">{error}</div>}
-      </form>
+      ) : (
+        <form className="lp-chat-f" id="lpSop" onSubmit={alEnviar}>
+          <div className="lp-chips">
+            {ATAJOS.map((c) => <button key={c} type="button" disabled={pendiente} onClick={() => enviar(c)}>{c}</button>)}
+          </div>
+          <div className="td-cm" style={{ margin: 0 }}>
+            <label className="sr" htmlFor="lpSopTxt">Mensaje</label>
+            <textarea id="lpSopTxt" ref={ta} rows={1} maxLength={1000} placeholder="Escribe tu mensaje" onChange={() => setError("")}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(e.currentTarget.value); } }} />
+            <button className="td-send" aria-label="Enviar" disabled={pendiente}><Ic d={P.enviar} /></button>
+          </div>
+          {error && <div className="msg">{error}</div>}
+        </form>
+      )}
     </section>
   );
 }
